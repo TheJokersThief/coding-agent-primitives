@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // GH is a Client that runs the gh CLI, so that perch uses its login and host
@@ -17,6 +18,8 @@ import (
 type GH struct {
 	// Run runs gh and returns stdout.
 	Run func(ctx context.Context, args ...string) ([]byte, error)
+	// RetryDelay is the wait before a lost event stream starts again.
+	RetryDelay time.Duration
 }
 
 // New returns a GH that runs the gh on PATH.

@@ -23,14 +23,15 @@ const (
 )
 
 const (
-	pollEvery = time.Minute
-	settle    = time.Minute     // checks register a short time after a push
-	noChecks  = 5 * time.Minute // no check by now means there is none
-	warnAfter = 2 * time.Minute // without a successful read
-	maxQuiet  = 2               // runs with no change before perch says stop
-	maxName   = 80              // characters of a check name
-	maxURL    = 200             // characters of a check URL
-	monitorMS = "timeout_ms 1800000"
+	pollEvery   = time.Minute
+	settle      = time.Minute     // checks register a short time after a push
+	noChecks    = 5 * time.Minute // no check by now means there is none
+	safetyEvery = 5 * time.Minute // with events, in case one is lost
+	warnAfter   = 2 * time.Minute // without a successful read
+	maxQuiet    = 2               // runs with no change before perch says stop
+	maxName     = 80              // characters of a check name
+	maxURL      = 200             // characters of a check URL
+	monitorMS   = "timeout_ms 1800000"
 )
 
 // Config is what a run needs.
@@ -41,6 +42,8 @@ type Config struct {
 	Out      io.Writer
 	Until    string
 	Deadline time.Duration
+	// Events wakes the watch at once. Without it, the watch only polls.
+	Events github.Listener
 }
 
 type run struct {
@@ -48,6 +51,8 @@ type run struct {
 	pr      github.PR
 	saved   saved
 	changed bool
+	// listening is set while the event stream is open.
+	listening bool
 }
 
 func (r *run) printf(format string, args ...any) {
@@ -74,6 +79,18 @@ func Run(ctx context.Context, cfg Config, pr github.PR) int {
 	saved, resumed := cfg.Store.load(pr.URL)
 	r.saved = saved
 	deadline := cfg.Clock.Now().Add(cfg.Deadline)
+
+	var events <-chan github.Signal
+	if cfg.Events != nil {
+		listenCtx, stop := context.WithCancel(ctx)
+		events = cfg.Events.Listen(listenCtx, pr, cfg.Deadline)
+		// Wait for the channel to close, so that no gh process stays.
+		defer func(c <-chan github.Signal) {
+			stop()
+			for range c {
+			}
+		}(events)
+	}
 
 	var failingSince time.Time
 	warned, first := false, true
@@ -125,10 +142,8 @@ func Run(ctx context.Context, cfg Config, pr github.PR) int {
 			r.store()
 			return 0
 		}
-		select {
-		case <-ctx.Done():
+		if !r.sleep(ctx, &events, r.wait(state, now, deadline)) {
 			return 0
-		case <-cfg.Clock.After(r.wait(now, deadline)):
 		}
 	}
 }
@@ -303,16 +318,70 @@ func (r *run) expire() {
 	r.printf("NEXT: stop: %d runs had no change. Do not run perch again. Tell the user that the pull request still waits for: %s", maxQuiet, waits)
 }
 
+// sleep waits for a signal or for d. It returns false if ctx ended.
+func (r *run) sleep(ctx context.Context, events *<-chan github.Signal, d time.Duration) bool {
+	timer := r.Clock.After(d)
+	for {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-timer:
+			return true
+		case signal, ok := <-*events:
+			if !ok {
+				// A closed channel is always ready, so stop reading it.
+				*events, r.listening = nil, false
+				continue
+			}
+			r.signal(signal)
+			// One read covers all the signals that already arrived.
+			for len(*events) > 0 {
+				r.signal(<-*events)
+			}
+			return true
+		}
+	}
+}
+
+func (r *run) signal(s github.Signal) {
+	switch {
+	case s.Attached:
+		r.listening = true
+	case s.Fallback != "":
+		r.listening = false
+		if r.saved.Polling != s.Fallback {
+			r.printf("[polling] reason=%s", s.Fallback)
+			r.saved.Polling = s.Fallback
+			r.store()
+		}
+	}
+}
+
 // wait is the time to the next read: the next poll, or sooner if a timer or
 // the deadline is due first.
-func (r *run) wait(now, deadline time.Time) time.Duration {
-	d := min(pollEvery, deadline.Sub(now))
+func (r *run) wait(s github.State, now, deadline time.Time) time.Duration {
+	every := pollEvery
+	if r.listening && !pendingStatus(s) {
+		every = safetyEvery
+	}
+	d := min(every, deadline.Sub(now))
 	for _, at := range []time.Time{r.saved.HeadSeen.Add(settle), r.saved.HeadSeen.Add(noChecks)} {
 		if at.After(now) {
 			d = min(d, at.Sub(now))
 		}
 	}
 	return d
+}
+
+// pendingStatus reports a commit status without a result. GitHub sends no
+// event for commit statuses.
+func pendingStatus(s github.State) bool {
+	for _, c := range s.Checks {
+		if c.Status && !c.Done {
+			return true
+		}
+	}
+	return false
 }
 
 func anyFailed(s github.State) bool {
