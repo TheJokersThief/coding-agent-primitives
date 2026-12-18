@@ -1,9 +1,14 @@
 {
   "data": {
+    "viewer": {
+      "login": "viewer"
+    },
     "repository": {
       "pullRequest": {
         "state": "MERGED",
         "mergeable": "UNKNOWN",
+        "isDraft": false,
+        "headRefOid": "0000000000000000000000000000000000000000",
         "author": {
           "login": "user1"
         },
@@ -11,6 +16,7 @@
           "nodes": [
             {
               "commit": {
+                "oid": "0000000000000000000000000000000000000000",
                 "statusCheckRollup": {
                   "contexts": {
                     "pageInfo": {
@@ -21,18 +27,21 @@
                       {
                         "__typename": "StatusContext",
                         "context": "ci/status",
-                        "state": "FAILURE"
+                        "state": "FAILURE",
+                        "targetUrl": null
                       },
                       {
                         "__typename": "StatusContext",
                         "context": "ci/wait",
-                        "state": "PENDING"
+                        "state": "PENDING",
+                        "targetUrl": null
                       },
                       {
                         "__typename": "CheckRun",
                         "name": "queued",
                         "status": "QUEUED",
-                        "conclusion": null
+                        "conclusion": null,
+                        "startedAt": null
                       }
                     ]
                   }

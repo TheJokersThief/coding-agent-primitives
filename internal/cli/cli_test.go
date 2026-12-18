@@ -6,19 +6,26 @@ import (
 	"testing"
 
 	"github.com/TheJokersThief/coding-agent-primitives/internal/cli"
+	"github.com/TheJokersThief/coding-agent-primitives/internal/clock"
 	"github.com/TheJokersThief/coding-agent-primitives/internal/github"
+	"github.com/TheJokersThief/coding-agent-primitives/internal/watch"
 )
 
 const url = "https://github.com/o/r/pull/12"
 
-func perch(args ...string) (int, string) {
+func perch(args ...string) (int, string) { return perchIn("", args...) }
+
+func perchIn(dir string, args ...string) (int, string) {
 	open := github.State{State: "OPEN", Mergeable: "MERGEABLE"}
 	fake := &github.Fake{
 		PRs:    map[string]github.PR{"": {URL: url}, "12": {URL: url}, "-x": {URL: url}},
 		States: map[string]github.State{url: open},
 	}
 	var out strings.Builder
-	code := cli.Run(context.Background(), args, &out, fake, "1.2.3")
+	code := cli.Run(context.Background(), args, cli.Env{
+		Stdout: &out, Client: fake, Clock: clock.Real{}, Version: "1.2.3",
+		Store: watch.Store{Dir: dir, Session: "s"},
+	})
 	return code, out.String()
 }
 
@@ -50,7 +57,7 @@ func TestHelpAndVersion(t *testing.T) {
 }
 
 func TestIncorrectUsage(t *testing.T) {
-	for _, args := range [][]string{{"run"}, {"pr", "watch"}, {"pr", "status", "1", "2"}, {"pr", "status", "--nope"}, {"pr", "status", ""}, {"pr", "status", "-R", "o/r"}} {
+	for _, args := range [][]string{{"run"}, {"pr", "merge"}, {"pr", "watch", "--until", "soon"}, {"pr", "watch", "--deadline", "0s"}, {"pr", "status", "1", "2"}, {"pr", "status", "--nope"}, {"pr", "status", ""}, {"pr", "status", "-R", "o/r"}} {
 		code, out := perch(args...)
 		if code != 2 || !strings.HasPrefix(out, "[error] code=usage ") || !strings.Contains(out, "\nNEXT: ") {
 			t.Errorf("%v: got %d %q", args, code, out)
@@ -63,6 +70,19 @@ func TestFailureIsOneSafeErrorLine(t *testing.T) {
 	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
 	if code != 1 || len(lines) != 2 || !strings.HasPrefix(lines[0], `[error] code=not_found msg="`) ||
 		!strings.HasPrefix(lines[1], "NEXT: ") || strings.ContainsAny(out, "\x1b\u202e") || len(lines[0]) > 400 {
+		t.Errorf("got %d %q", code, out)
+	}
+}
+
+func TestWatchAndReset(t *testing.T) {
+	dir := t.TempDir()
+	code, out := perchIn(dir, "pr", "watch", "12", "--until", "merged", "--deadline", "1ns")
+	want := "[snapshot] pr=" + url + " state=open ci=none failed=0 review=none merge=clean others=0\n" +
+		"NEXT: the deadline passed; run under Monitor with timeout_ms 1800000: perch pr watch " + url + " --until merged\n"
+	if code != 0 || out != want {
+		t.Errorf("got %d %q", code, out)
+	}
+	if code, out := perchIn(dir, "pr", "reset", "12"); code != 0 || out != "[reset] pr="+url+"\n" {
 		t.Errorf("got %d %q", code, out)
 	}
 }

@@ -20,12 +20,15 @@ type Author struct {
 
 // Check is one check run or commit status on the head commit.
 type Check struct {
-	Name         string
-	Done, Failed bool
+	ID, Name, URL string
+	Done, Failed  bool
+	Skipped       bool // skipped or neutral
+	Status        bool // a commit status, which sends no event
 }
 
 // Review is one submitted review. Verdict is the GraphQL review state.
 type Review struct {
+	ID      string
 	Author  Author
 	Verdict string
 }
@@ -40,6 +43,9 @@ type State struct {
 	State     string // OPEN, CLOSED or MERGED
 	Mergeable string // MERGEABLE, CONFLICTING or UNKNOWN
 	PRAuthor  string
+	Viewer    string // the login that gh uses
+	Head      string // the head commit
+	Draft     bool
 	Checks    []Check
 	Reviews   []Review // oldest first
 	Comments  []Comment
