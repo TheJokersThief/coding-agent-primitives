@@ -50,14 +50,14 @@ func TestHelpAndVersion(t *testing.T) {
 		t.Errorf("got %d %q", code, out)
 	}
 	for _, args := range [][]string{{}, {"help"}, {"--help"}, {"pr"}, {"pr", "status", "-h"}} {
-		if code, out := perch(args...); code != 0 || !strings.Contains(out, "perch pr status [pr]") {
+		if code, out := perch(args...); code != 0 || !strings.Contains(out, "perch pr status [pr...]") {
 			t.Errorf("%v: got %d %q", args, code, out)
 		}
 	}
 }
 
 func TestIncorrectUsage(t *testing.T) {
-	for _, args := range [][]string{{"run"}, {"pr", "merge"}, {"pr", "watch", "--until", "soon"}, {"pr", "watch", "--deadline", "0s"}, {"pr", "status", "1", "2"}, {"pr", "status", "--nope"}, {"pr", "status", ""}, {"pr", "status", "-R", "o/r"}} {
+	for _, args := range [][]string{{"run"}, {"pr", "merge"}, {"pr", "watch", "--until", "soon"}, {"pr", "watch", "--deadline", "0s"}, {"pr", "status", "--nope"}, {"pr", "status", ""}, {"pr", "status", "-R", "o/r"}} {
 		code, out := perch(args...)
 		if code != 2 || !strings.HasPrefix(out, "[error] code=usage ") || !strings.Contains(out, "\nNEXT: ") {
 			t.Errorf("%v: got %d %q", args, code, out)
@@ -84,5 +84,21 @@ func TestWatchAndReset(t *testing.T) {
 	}
 	if code, out := perchIn(dir, "pr", "reset", "12"); code != 0 || out != "[reset] pr="+url+"\n" {
 		t.Errorf("got %d %q", code, out)
+	}
+}
+
+func TestStackAndRepeatedArgumentsNameEachPullRequestOneTime(t *testing.T) {
+	other := "https://github.com/o/r/pull/13"
+	fake := &github.Fake{
+		PRs:    map[string]github.PR{"12": {URL: url}, "13": {URL: other}},
+		Stacks: map[string][]github.PR{url: {{URL: url}, {URL: other}}},
+		States: map[string]github.State{url: {State: "OPEN"}, other: {State: "OPEN"}},
+	}
+	for _, args := range [][]string{{"pr", "status", "12", "13", "12"}, {"pr", "status", "12", "--stack"}} {
+		var out strings.Builder
+		code := cli.Run(context.Background(), args, cli.Env{Stdout: &out, Client: fake})
+		if code != 0 || strings.Count(out.String(), "[snapshot]") != 2 {
+			t.Errorf("%v: got %d %q", args, code, out.String())
+		}
 	}
 }

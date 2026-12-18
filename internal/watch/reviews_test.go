@@ -59,9 +59,9 @@ func changes(out string) []string {
 func TestOnlyTrustedAuthorsAndBotReviewsWake(t *testing.T) {
 	out := talk(t, watch.Config{Until: "merged"}, conversation())
 	expect(t, changes(out),
-		`[review] by=sam assoc=MEMBER verdict=changes_requested inline=3 show="perch pr show review/881 -R o/r --pr 12"`,
-		`[review] by=robot assoc=NONE bot=true verdict=commented inline=1 show="perch pr show review/883 -R o/r --pr 12"`,
-		`[comment] by=ada assoc=OWNER you=true show="perch pr show comment/5 -R o/r --pr 12"`)
+		`[review] pr=12 by=sam assoc=MEMBER verdict=changes_requested inline=3 show="perch pr show review/881 -R o/r --pr 12"`,
+		`[review] pr=12 by=robot assoc=NONE bot=true verdict=commented inline=1 show="perch pr show review/883 -R o/r --pr 12"`,
+		`[comment] pr=12 by=ada assoc=OWNER you=true show="perch pr show comment/5 -R o/r --pr 12"`)
 }
 
 func TestFlagsIncludeOtherAuthorsAndBotComments(t *testing.T) {
@@ -73,7 +73,7 @@ func TestFlagsIncludeOtherAuthorsAndBotComments(t *testing.T) {
 
 func TestAReviewEndsTheWaitWithTheCommandToReadIt(t *testing.T) {
 	out := talk(t, watch.Config{Until: "review"}, conversation())
-	want := "[end] reason=reviewed\nNEXT: read the review: perch pr show review/881 -R o/r --pr 12\n"
+	want := "[end] pr=12 reason=reviewed\nNEXT: read the review: perch pr show review/881 -R o/r --pr 12\n"
 	if !strings.HasSuffix(out, want) {
 		t.Errorf("got:\n%s", out)
 	}
@@ -97,7 +97,7 @@ func TestALongBacklogComesInParts(t *testing.T) {
 		s.Comments = append(s.Comments, github.Comment{ID: fmt.Sprint(i), Author: author("sam", "MEMBER", false)})
 	}
 	out := talk(t, watch.Config{Until: "merged"}, s)
-	first, rest, found := strings.Cut(out, "[more] count=4\n")
+	first, rest, found := strings.Cut(out, "[more] pr=12 count=4\n")
 	if !found || len(changes(first)) != 10 || len(changes(rest)) != 4 {
 		t.Errorf("got:\n%s", out)
 	}
