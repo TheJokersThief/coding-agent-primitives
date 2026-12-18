@@ -12,6 +12,7 @@ var (
 	kit     = github.Author{Login: "kit", Association: "COLLABORATOR"}
 	bot     = github.Author{Login: "reviewbot", Association: "NONE", Bot: true}
 	passer  = github.Author{Login: "passer", Association: "CONTRIBUTOR"}
+	hidden  = github.Author{Login: "tidy", Association: "CONTRIBUTOR", CanPush: true}
 	prOwner = github.Author{Login: "ada", Association: "OWNER"}
 )
 
@@ -66,6 +67,14 @@ func TestLine(t *testing.T) {
 				Reviews: []github.Review{{Author: prOwner, Verdict: "COMMENTED"}},
 			},
 			want: "[snapshot] pr=" + url + " state=open ci=none failed=0 review=none merge=clean others=0",
+		},
+		{
+			name: "push access makes a reviewer and their comments trusted",
+			state: github.State{State: "OPEN", Mergeable: "MERGEABLE",
+				Reviews:  []github.Review{{Author: hidden, Verdict: "APPROVED"}},
+				Comments: []github.Comment{{Author: github.Author{Login: "tidy", Association: "CONTRIBUTOR"}}},
+			},
+			want: "[snapshot] pr=" + url + " state=open ci=none failed=0 review=approved merge=clean others=0",
 		},
 	}
 	for _, c := range cases {

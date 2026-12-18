@@ -15,6 +15,6 @@ _Avoid_: session (a session of the coding agent).
 **Change**: One difference in the state of a pull request that a run reports on one line.
 _Avoid_: event (the message from GitHub Event Streams, which only says that something changed).
 
-**Trusted author**: A repository owner, organization member, collaborator or bot. Only the activity of a trusted author wakes the agent by default.
+**Trusted author**: A repository owner, organization member, collaborator, bot, or a reviewer with push access. Only the activity of a trusted author wakes the agent by default.
 
 **Stack**: Open pull requests in one repository that are linked because the base branch of one is the head branch of another.

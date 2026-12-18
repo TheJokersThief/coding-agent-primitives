@@ -193,7 +193,8 @@ type response struct {
 				}
 				Reviews connection[struct {
 					actor
-					State string
+					State                     string
+					AuthorCanPushToRepository bool
 				}]
 				Comments connection[actor]
 			}
@@ -254,7 +255,9 @@ func (g *GH) State(ctx context.Context, pr PR) (State, error) {
 			for _, v := range p.Reviews.Nodes {
 				// A pending review is a draft that only its author can see.
 				if v.State != "PENDING" {
-					s.Reviews = append(s.Reviews, Review{Author: v.author(), Verdict: v.State})
+					author := v.author()
+					author.CanPush = v.AuthorCanPushToRepository
+					s.Reviews = append(s.Reviews, Review{Author: author, Verdict: v.State})
 				}
 			}
 			needReviews, reviews = p.Reviews.PageInfo.HasNextPage, p.Reviews.PageInfo.EndCursor

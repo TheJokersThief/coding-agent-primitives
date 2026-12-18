@@ -49,7 +49,8 @@
               "author": {
                 "__typename": "Bot",
                 "login": "user2"
-              }
+              },
+              "authorCanPushToRepository": false
             },
             {
               "state": "APPROVED",
@@ -57,7 +58,8 @@
               "author": {
                 "__typename": "User",
                 "login": "user3"
-              }
+              },
+              "authorCanPushToRepository": true
             },
             {
               "state": "COMMENTED",
@@ -65,7 +67,8 @@
               "author": {
                 "__typename": "User",
                 "login": "user1"
-              }
+              },
+              "authorCanPushToRepository": true
             },
             {
               "state": "COMMENTED",
@@ -73,7 +76,8 @@
               "author": {
                 "__typename": "User",
                 "login": "user4"
-              }
+              },
+              "authorCanPushToRepository": false
             }
           ]
         },

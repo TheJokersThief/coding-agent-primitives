@@ -14,6 +14,8 @@ type PR struct {
 type Author struct {
 	Login, Association string
 	Bot                bool
+	// CanPush is known for the author of a review only.
+	CanPush bool
 }
 
 // Check is one check run or commit status on the head commit.
