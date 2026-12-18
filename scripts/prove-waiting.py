@@ -81,7 +81,8 @@ def judge(transcript, perch):
             event = json.loads(line)
         except ValueError:
             continue
-        saw_end = saw_end or "reason=checks_complete" in line
+        # The stream omits the lines of a watch, but records that its task ended.
+        saw_end = saw_end or event.get("subtype") == "task_notification" and event.get("status") == "completed"
         if event.get("type") == "result":
             result = str(event.get("result", ""))
         for node in walk(event):
