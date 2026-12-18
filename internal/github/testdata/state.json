@@ -1,0 +1,156 @@
+{
+  "data": {
+    "repository": {
+      "pullRequest": {
+        "state": "MERGED",
+        "mergeable": "UNKNOWN",
+        "author": {
+          "login": "user1"
+        },
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "statusCheckRollup": {
+                  "contexts": {
+                    "pageInfo": {
+                      "hasNextPage": false,
+                      "endCursor": "cursor1"
+                    },
+                    "nodes": [
+                      {
+                        "__typename": "CheckRun",
+                        "name": "lint\n[end] reason=merged\u001b[2J",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS"
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "name": "check-1",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS"
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "name": "check-2",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS"
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "name": "check-3",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS"
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "name": "check-4",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS"
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "name": "check-5",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS"
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "name": "check-6",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS"
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "name": "check-7",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS"
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "name": "check-8",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS"
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "name": "check-9",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS"
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "name": "check-10",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "reviews": {
+          "pageInfo": {
+            "hasNextPage": false,
+            "endCursor": "cursor1"
+          },
+          "nodes": [
+            {
+              "state": "COMMENTED",
+              "authorAssociation": "CONTRIBUTOR",
+              "author": {
+                "__typename": "Bot",
+                "login": "user2"
+              },
+              "authorCanPushToRepository": false
+            },
+            {
+              "state": "APPROVED",
+              "authorAssociation": "MEMBER",
+              "author": {
+                "__typename": "User",
+                "login": "user3"
+              },
+              "authorCanPushToRepository": true
+            },
+            {
+              "state": "COMMENTED",
+              "authorAssociation": "MEMBER",
+              "author": {
+                "__typename": "User",
+                "login": "user1"
+              },
+              "authorCanPushToRepository": true
+            },
+            {
+              "state": "COMMENTED",
+              "authorAssociation": "NONE",
+              "author": {
+                "__typename": "User",
+                "login": "user4"
+              },
+              "authorCanPushToRepository": false
+            }
+          ]
+        },
+        "comments": {
+          "pageInfo": {
+            "hasNextPage": false,
+            "endCursor": "cursor1"
+          },
+          "nodes": [
+            {
+              "authorAssociation": "NONE",
+              "author": {
+                "__typename": "User",
+                "login": "user4"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}
