@@ -31,10 +31,12 @@ type Review struct {
 	ID      string
 	Author  Author
 	Verdict string
+	Inline  int // inline comments
 }
 
 // Comment is one conversation comment.
 type Comment struct {
+	ID     string
 	Author Author
 }
 
@@ -51,12 +53,28 @@ type State struct {
 	Comments  []Comment
 }
 
+// Inline is one comment on a line of a review.
+type Inline struct {
+	Path string
+	Line int
+	Body string
+}
+
+// Item is the text of one review or conversation comment.
+type Item struct {
+	Author             Author
+	Verdict, URL, Body string
+	Inline             []Inline
+}
+
 // Client reads pull requests.
 type Client interface {
 	// Resolve finds a pull request from a URL, number, branch or, if arg is
 	// empty, the current branch.
 	Resolve(ctx context.Context, arg, repo string) (PR, error)
 	State(ctx context.Context, pr PR) (State, error)
+	// Item reads one "review" or "comment" of pr.
+	Item(ctx context.Context, pr PR, kind, id string) (Item, error)
 }
 
 // Error codes.

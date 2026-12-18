@@ -70,7 +70,10 @@
           },
           "nodes": [
             {
-              "id": "PRR_0",
+              "fullDatabaseId": "1000",
+              "comments": {
+                "totalCount": 1
+              },
               "state": "COMMENTED",
               "authorAssociation": "CONTRIBUTOR",
               "authorCanPushToRepository": false,
@@ -80,7 +83,10 @@
               }
             },
             {
-              "id": "PRR_1",
+              "fullDatabaseId": "1001",
+              "comments": {
+                "totalCount": 0
+              },
               "state": "APPROVED",
               "authorAssociation": "MEMBER",
               "authorCanPushToRepository": true,
@@ -90,7 +96,10 @@
               }
             },
             {
-              "id": "PRR_2",
+              "fullDatabaseId": "1002",
+              "comments": {
+                "totalCount": 1
+              },
               "state": "COMMENTED",
               "authorAssociation": "MEMBER",
               "authorCanPushToRepository": true,
@@ -100,7 +109,10 @@
               }
             },
             {
-              "id": "PRR_3",
+              "fullDatabaseId": "1003",
+              "comments": {
+                "totalCount": 0
+              },
               "state": "COMMENTED",
               "authorAssociation": "NONE",
               "authorCanPushToRepository": false,
@@ -118,6 +130,7 @@
           },
           "nodes": [
             {
+              "fullDatabaseId": "1000",
               "authorAssociation": "NONE",
               "author": {
                 "__typename": "User",

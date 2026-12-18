@@ -29,11 +29,11 @@ query($owner: String!, $repo: String!, $number: Int!,
       }
       reviews(first: 100, after: $reviews) @include(if: $needReviews) {
         pageInfo { hasNextPage endCursor }
-        nodes { id state authorAssociation authorCanPushToRepository author { __typename login } }
+        nodes { fullDatabaseId comments { totalCount } state authorAssociation authorCanPushToRepository author { __typename login } }
       }
       comments(first: 100, after: $comments) @include(if: $needComments) {
         pageInfo { hasNextPage endCursor }
-        nodes { authorAssociation author { __typename login } }
+        nodes { fullDatabaseId authorAssociation author { __typename login } }
       }
     }
   }
