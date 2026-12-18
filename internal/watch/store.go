@@ -21,6 +21,7 @@ type saved struct {
 	Failed   map[string]bool `json:"failed"`
 	CIDone   bool            `json:"ci_done"`
 	Reviews  map[string]bool `json:"reviews"`
+	Comments map[string]bool `json:"comments"`
 	Quiet    int             `json:"quiet"`
 	Polling  string          `json:"polling"` // why there are no events
 }
