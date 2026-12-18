@@ -22,6 +22,7 @@ type saved struct {
 	CIDone   bool            `json:"ci_done"`
 	Reviews  map[string]bool `json:"reviews"`
 	Quiet    int             `json:"quiet"`
+	Polling  string          `json:"polling"` // why there are no events
 }
 
 // Store keeps the saved state of each pull request for one agent session.

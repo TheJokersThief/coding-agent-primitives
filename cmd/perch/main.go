@@ -32,8 +32,9 @@ var version string
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	client := github.New()
 	code := cli.Run(ctx, os.Args[1:], cli.Env{
-		Stdout: os.Stdout, Client: github.New(), Clock: clock.Real{}, Version: buildVersion(),
+		Stdout: os.Stdout, Client: client, Events: client, Clock: clock.Real{}, Version: buildVersion(),
 		Store: watch.Store{Dir: stateDir(), Session: os.Getenv("CLAUDE_CODE_SESSION_ID")},
 	})
 	stop()

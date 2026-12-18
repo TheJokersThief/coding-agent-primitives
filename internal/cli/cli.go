@@ -47,6 +47,8 @@ type Env struct {
 	Client  github.Client
 	Clock   clock.Clock
 	Version string
+	// Events wakes a watch. It can be nil.
+	Events github.Listener
 	// Store keeps what a watch reported in this agent session.
 	Store watch.Store
 }
@@ -118,7 +120,7 @@ func pullRequest(ctx context.Context, command string, args []string, env Env) in
 	switch command {
 	case "watch":
 		return watch.Run(ctx, watch.Config{
-			Client: env.Client, Clock: env.Clock, Store: env.Store, Out: env.Stdout,
+			Client: env.Client, Clock: env.Clock, Store: env.Store, Out: env.Stdout, Events: env.Events,
 			Until: until, Deadline: deadline,
 		}, pr)
 	case "reset":
