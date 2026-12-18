@@ -58,7 +58,7 @@ def session(url, plugin, path, transcript, model):
     partial = transcript.with_suffix(".partial")
     with tempfile.TemporaryDirectory() as empty, partial.open("w") as out:
         try:
-            subprocess.run(command, cwd=empty, env=env, stdout=out, stderr=subprocess.STDOUT, timeout=900)
+            subprocess.run(command, cwd=empty, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, timeout=900)
         except subprocess.TimeoutExpired:
             out.write('\n{"type": "timeout"}\n')
     partial.rename(transcript)
@@ -108,7 +108,7 @@ def judge(transcript, perch):
     # Many single reads are a loop that the agent runs by hand.
     polled = polled or reads > 3
     return {"used_perch": watched, "polled": polled, "reads": reads, "failed_calls": denied,
-            "waited": saw_end or bool(result), "result": result[:200]}
+            "saw_end": saw_end, "result": result[:200]}
 
 
 def main():
@@ -145,8 +145,8 @@ def main():
             summary[transcript.stem] = verdict
             print(transcript.stem, json.dumps(verdict), flush=True)
 
-    passed = sum(v["used_perch"] and not v["polled"] for k, v in summary.items() if k.startswith("plugin"))
-    print(f"with the plugin: {passed} of {args.runs} used perch under Monitor and did not poll")
+    passed = sum(v["used_perch"] and v["saw_end"] and not v["polled"] for k, v in summary.items() if k.startswith("plugin"))
+    print(f"with the plugin: {passed} of {args.runs} used perch under Monitor, saw the watch end and did not poll")
     (args.out / "summary.json").write_text(json.dumps(summary, indent=2))
 
 
