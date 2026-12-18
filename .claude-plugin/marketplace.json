@@ -1,0 +1,11 @@
+{
+  "name": "coding-agent-primitives",
+  "description": "Tools that help coding agents work with GitHub.",   "owner": { "name": "TheJokersThief" },
+  "plugins": [
+    {
+      "name": "perch",
+      "source": "./plugin",
+      "description": "Wait on GitHub pull requests without a polling loop."
+    }
+  ]
+}
