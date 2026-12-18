@@ -57,8 +57,8 @@ func TestASignalReadsThePullRequestAgain(t *testing.T) {
 		Client: scripted{reads: &reads, signals: signals, states: []github.State{open(check("test", "")), draft, merged}},
 		Events: signals, Clock: stoppedClock{}, Store: watch.Store{Dir: t.TempDir()}, Out: &out,
 		Until: "merged", Deadline: time.Hour,
-	}, github.PR{URL: url})
-	if reads != 3 || !strings.Contains(out.String(), "[state] value=draft\n[merged]\n") {
+	}, pull)
+	if reads != 3 || !strings.Contains(out.String(), "[state] pr=12 value=draft\n[merged] pr=12\n") {
 		t.Errorf("%d reads:\n%s", reads, out.String())
 	}
 }
@@ -83,7 +83,7 @@ func watchWith(t *testing.T, signal github.Signal, store watch.Store, state gith
 	watch.Run(context.Background(), watch.Config{
 		Client: world{&clock.autoClock, func(time.Duration) (github.State, error) { return state, nil }},
 		Events: signals, Clock: clock, Store: store, Out: &out, Until: "merged", Deadline: 29 * time.Minute,
-	}, github.PR{URL: url})
+	}, pull)
 	return clock.got, out.String()
 }
 
@@ -112,7 +112,7 @@ func TestPollingIsSaidOneTimeForAWatch(t *testing.T) {
 	pending := open(check("test", ""))
 	_, first := watchWith(t, github.Signal{Fallback: "no_access"}, store, pending)
 	_, second := watchWith(t, github.Signal{Fallback: "no_access"}, store, pending)
-	if strings.Count(first, "[polling] reason=no_access\n") != 1 || strings.Contains(second, "[polling]") {
+	if strings.Count(first, "[polling] pr=12 reason=no_access\n") != 1 || strings.Contains(second, "[polling]") {
 		t.Errorf("first:\n%s\nsecond:\n%s", first, second)
 	}
 }

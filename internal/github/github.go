@@ -73,6 +73,9 @@ type Client interface {
 	// empty, the current branch.
 	Resolve(ctx context.Context, arg, repo string) (PR, error)
 	State(ctx context.Context, pr PR) (State, error)
+	// Stack returns the open pull requests linked to pr by base and head
+	// branches, with pr, from the bottom up.
+	Stack(ctx context.Context, pr PR) ([]PR, error)
 	// Item reads one "review" or "comment" of pr.
 	Item(ctx context.Context, pr PR, kind, id string) (Item, error)
 }

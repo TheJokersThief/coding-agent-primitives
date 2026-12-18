@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"time"
 
 	"github.com/TheJokersThief/coding-agent-primitives/internal/clock"
@@ -20,7 +21,8 @@ import (
 const usage = `perch waits on GitHub pull requests for coding agents.
 
 Usage:
-  perch pr watch [pr] [-R owner/repo]    Print a line for each change until the watch ends.
+  perch pr watch [pr...] [-R owner/repo] Print a line for each change until the watch ends.
+      --stack                            Also the pull requests below and above.
       --until checks|review|merged       When the watch ends. Default: checks.
       --deadline 29m                     When one run ends.
       --all-authors                      Also report authors that are not trusted.
@@ -28,8 +30,8 @@ Usage:
       --bots-count                       A bot review ends --until review.
   perch pr show <item> --pr N [-R owner/repo]
                                          Print the text of a review or comment.
-  perch pr status [pr] [-R owner/repo]   Print the state of a pull request.
-  perch pr reset [pr] [-R owner/repo]    Forget what the watch already reported.
+  perch pr status [pr...] [--stack]      Print the state of pull requests.
+  perch pr reset [pr...] [--stack]       Forget what the watch already reported.
   perch --version
 
 [pr] is a URL, a number or a branch. Without it, perch uses the current branch.
@@ -90,10 +92,11 @@ func help(stdout io.Writer) int {
 func pullRequest(ctx context.Context, command string, args []string, env Env) int {
 	var repo, until string
 	var deadline time.Duration
-	var allAuthors, botComments, botsCount bool
+	var stack, allAuthors, botComments, botsCount bool
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	flags.StringVar(&repo, "R", "", "owner/repo")
+	flags.BoolVar(&stack, "stack", false, "")
 	if command == "watch" {
 		flags.StringVar(&until, "until", watch.UntilChecks, "checks, review or merged")
 		flags.DurationVar(&deadline, "deadline", defaultDeadline, "when the run ends")
@@ -108,10 +111,8 @@ func pullRequest(ctx context.Context, command string, args []string, env Env) in
 		return help(env.Stdout)
 	case err != nil:
 		return misuse(env.Stdout, err.Error())
-	case len(positional) > 1:
-		return misuse(env.Stdout, command+" takes one pull request")
-	case len(positional) == 1 && positional[0] == "":
-		return misuse(env.Stdout, "the pull request argument is empty")
+	case slices.Contains(positional, ""):
+		return misuse(env.Stdout, "a pull request argument is empty")
 	case len(positional) == 0 && repo != "":
 		return misuse(env.Stdout, "-R needs a pull request argument")
 	case command == "watch" && until != watch.UntilChecks && until != watch.UntilReview && until != watch.UntilMerged:
@@ -119,35 +120,75 @@ func pullRequest(ctx context.Context, command string, args []string, env Env) in
 	case command == "watch" && deadline <= 0:
 		return misuse(env.Stdout, "--deadline must be more than zero")
 	}
-	arg := ""
-	if len(positional) == 1 {
-		arg = positional[0]
+
+	prs, err := resolve(ctx, env.Client, positional, repo, stack)
+	switch {
+	case errors.Is(err, errRepositories):
+		return misuse(env.Stdout, err.Error())
+	case err != nil:
+		return fail(env.Stdout, err)
 	}
 
-	pr, err := env.Client.Resolve(ctx, arg, repo)
-	if err != nil {
-		return fail(env.Stdout, err)
-	}
-	switch command {
-	case "watch":
+	if command == "watch" {
 		return watch.Run(ctx, watch.Config{
 			Client: env.Client, Clock: env.Clock, Store: env.Store, Out: env.Stdout, Events: env.Events,
-			Until: until, Deadline: deadline,
+			Until: until, Deadline: deadline, Stack: stack,
 			AllAuthors: allAuthors, BotComments: botComments, BotsCount: botsCount,
-		}, pr)
-	case "reset":
-		if err := env.Store.Delete(pr.URL); err != nil {
+		}, prs...)
+	}
+	for _, pr := range prs {
+		if command == "reset" {
+			if err := env.Store.Delete(pr.URL); err != nil {
+				return fail(env.Stdout, err)
+			}
+			_, _ = fmt.Fprintf(env.Stdout, "[reset] pr=%s\n", pr.URL)
+			continue
+		}
+		state, err := env.Client.State(ctx, pr)
+		if err != nil {
 			return fail(env.Stdout, err)
 		}
-		_, _ = fmt.Fprintf(env.Stdout, "[reset] pr=%s\n", pr.URL)
-		return exitOK
+		_, _ = fmt.Fprintln(env.Stdout, snapshot.Line(pr, state))
 	}
-	state, err := env.Client.State(ctx, pr)
-	if err != nil {
-		return fail(env.Stdout, err)
-	}
-	_, _ = fmt.Fprintln(env.Stdout, snapshot.Line(pr, state))
 	return exitOK
+}
+
+var errRepositories = errors.New("the pull requests must be in one repository")
+
+// resolve finds each pull request that the arguments name, one time.
+func resolve(ctx context.Context, client github.Client, args []string, repo string, stack bool) ([]github.PR, error) {
+	if len(args) == 0 {
+		args = []string{""}
+	}
+	var prs []github.PR
+	add := func(found ...github.PR) {
+		for _, pr := range found {
+			if !slices.ContainsFunc(prs, func(p github.PR) bool { return p.URL == pr.URL }) {
+				prs = append(prs, pr)
+			}
+		}
+	}
+	for _, arg := range args {
+		pr, err := client.Resolve(ctx, arg, repo)
+		if err != nil {
+			return nil, err
+		}
+		if !stack {
+			add(pr)
+			continue
+		}
+		found, err := client.Stack(ctx, pr)
+		if err != nil {
+			return nil, err
+		}
+		add(found...)
+	}
+	for _, pr := range prs[1:] {
+		if pr.Host != prs[0].Host || pr.Owner != prs[0].Owner || pr.Repo != prs[0].Repo {
+			return nil, errRepositories
+		}
+	}
+	return prs, nil
 }
 
 // parse accepts flags before and after positional arguments, which the flag

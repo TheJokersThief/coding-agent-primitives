@@ -8,6 +8,7 @@ type Fake struct {
 	PRs    map[string]PR
 	States map[string]State
 	Items  map[string]Item // by "kind/id"
+	Stacks map[string][]PR // by pull request URL
 }
 
 // Resolve implements Client.
@@ -35,4 +36,12 @@ func (f *Fake) Item(_ context.Context, _ PR, kind, id string) (Item, error) {
 		return Item{}, &Error{Code: CodeNotFound, Message: "no " + kind + " " + id}
 	}
 	return item, nil
+}
+
+// Stack implements Client.
+func (f *Fake) Stack(_ context.Context, pr PR) ([]PR, error) {
+	if stack, ok := f.Stacks[pr.URL]; ok {
+		return stack, nil
+	}
+	return []PR{pr}, nil
 }
