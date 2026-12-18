@@ -13,6 +13,7 @@ import (
 
 	"github.com/TheJokersThief/coding-agent-primitives/internal/clock"
 	"github.com/TheJokersThief/coding-agent-primitives/internal/github"
+	"github.com/TheJokersThief/coding-agent-primitives/internal/hook"
 	"github.com/TheJokersThief/coding-agent-primitives/internal/safe"
 	"github.com/TheJokersThief/coding-agent-primitives/internal/snapshot"
 	"github.com/TheJokersThief/coding-agent-primitives/internal/watch"
@@ -32,6 +33,7 @@ Usage:
                                          Print the text of a review or comment.
   perch pr status [pr...] [--stack]      Print the state of pull requests.
   perch pr reset [pr...] [--stack]       Forget what the watch already reported.
+  perch hook pretooluse                  Judge a tool call, for the Claude Code plugin.
   perch --version
 
 [pr] is a URL, a number or a branch. Without it, perch uses the current branch.
@@ -50,6 +52,7 @@ const defaultDeadline = 29 * time.Minute
 
 // Env is what a command uses from its process.
 type Env struct {
+	Stdin   io.Reader
 	Stdout  io.Writer
 	Client  github.Client
 	Clock   clock.Clock
@@ -67,6 +70,12 @@ func Run(ctx context.Context, args []string, env Env) int {
 		return help(env.Stdout)
 	case args[0] == "--version":
 		_, _ = fmt.Fprintf(env.Stdout, "perch %s\n", env.Version)
+		return exitOK
+	case args[0] == "hook":
+		if len(args) != 2 || args[1] != "pretooluse" {
+			return misuse(env.Stdout, "unknown hook")
+		}
+		hook.PreToolUse(env.Stdin, env.Stdout)
 		return exitOK
 	case args[0] != "pr":
 		return misuse(env.Stdout, "unknown command "+args[0])
