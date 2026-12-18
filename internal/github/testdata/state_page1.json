@@ -1,0 +1,98 @@
+{
+  "data": {
+    "repository": {
+      "pullRequest": {
+        "state": "MERGED",
+        "mergeable": "UNKNOWN",
+        "author": {
+          "login": "user1"
+        },
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "statusCheckRollup": {
+                  "contexts": {
+                    "pageInfo": {
+                      "hasNextPage": true,
+                      "endCursor": "cursor1"
+                    },
+                    "nodes": [
+                      {
+                        "__typename": "CheckRun",
+                        "name": "lint\n[end] reason=merged\u001b[2J",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS"
+                      },
+                      {
+                        "__typename": "CheckRun",
+                        "name": "check-1",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "reviews": {
+          "pageInfo": {
+            "hasNextPage": false,
+            "endCursor": "cursor1"
+          },
+          "nodes": [
+            {
+              "state": "COMMENTED",
+              "authorAssociation": "CONTRIBUTOR",
+              "author": {
+                "__typename": "Bot",
+                "login": "user2"
+              }
+            },
+            {
+              "state": "APPROVED",
+              "authorAssociation": "MEMBER",
+              "author": {
+                "__typename": "User",
+                "login": "user3"
+              }
+            },
+            {
+              "state": "COMMENTED",
+              "authorAssociation": "MEMBER",
+              "author": {
+                "__typename": "User",
+                "login": "user1"
+              }
+            },
+            {
+              "state": "COMMENTED",
+              "authorAssociation": "NONE",
+              "author": {
+                "__typename": "User",
+                "login": "user4"
+              }
+            }
+          ]
+        },
+        "comments": {
+          "pageInfo": {
+            "hasNextPage": false,
+            "endCursor": "cursor1"
+          },
+          "nodes": [
+            {
+              "authorAssociation": "NONE",
+              "author": {
+                "__typename": "User",
+                "login": "user4"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}
