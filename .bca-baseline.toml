@@ -43,24 +43,6 @@ metric = "cyclomatic"
 value = 23.0
 
 [[entry]]
-path = "internal/hook/shell.go"
-qualified = "commands"
-metric = "abc"
-value = 61.97580172938467
-
-[[entry]]
-path = "internal/hook/shell.go"
-qualified = "commands"
-metric = "cognitive"
-value = 44.0
-
-[[entry]]
-path = "internal/hook/shell.go"
-qualified = "commands"
-metric = "cyclomatic"
-value = 41.0
-
-[[entry]]
 path = "internal/watch/lock.go"
 qualified = "Lock"
 metric = "cognitive"
