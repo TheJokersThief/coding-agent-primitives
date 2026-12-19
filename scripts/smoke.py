@@ -53,7 +53,8 @@ class Watch:
         threading.Thread(target=self._read, daemon=True).start()
 
     def _read(self):
-        assert self.process.stdout is not None for line in self.process.stdout:
+        assert self.process.stdout is not None
+        for line in self.process.stdout:
             self.queue.put(line.rstrip("\n"))
         self.queue.put(None)
 
