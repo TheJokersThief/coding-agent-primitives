@@ -1,0 +1,14 @@
+# Changelog
+
+## 0.1.0 (2026-12-19)
+
+
+### Features
+
+* add perch pr status, the GitHub client and CI ([#23](https://github.com/TheJokersThief/coding-agent-primitives/issues/23)) ([b98baf8](https://github.com/TheJokersThief/coding-agent-primitives/commit/b98baf8ff8d5ec561bb468f46d6a47a96189054b)), refs [#15](https://github.com/TheJokersThief/coding-agent-primitives/issues/15)
+* add perch pr watch with polling, and perch pr reset ([#24](https://github.com/TheJokersThief/coding-agent-primitives/issues/24)) ([b6b283b](https://github.com/TheJokersThief/coding-agent-primitives/commit/b6b283bd2effdf472d9b58e63883992d4f143221))
+* add the perch plugin with the watch-pr skill and hook ([#28](https://github.com/TheJokersThief/coding-agent-primitives/issues/28)) ([5dbd7a9](https://github.com/TheJokersThief/coding-agent-primitives/commit/5dbd7a9a5bc0b477b050cb7d4718519f761074f9))
+* release perch with release-please and GoReleaser, and document it ([#29](https://github.com/TheJokersThief/coding-agent-primitives/issues/29)) ([92b2d92](https://github.com/TheJokersThief/coding-agent-primitives/commit/92b2d92c3216ec05101700ac0f4952a7dd347fa4))
+* report reviews and comments, and add perch pr show ([#26](https://github.com/TheJokersThief/coding-agent-primitives/issues/26)) ([c48440c](https://github.com/TheJokersThief/coding-agent-primitives/commit/c48440c1cda3204c51a74ba7b5c7df8803dc6e2f))
+* wake the watch from GitHub event streams ([#25](https://github.com/TheJokersThief/coding-agent-primitives/issues/25)) ([7d9eaaa](https://github.com/TheJokersThief/coding-agent-primitives/commit/7d9eaaa3af6684453fac2a4e3e791b268997ee7c))
+* watch several pull requests and stacks ([#27](https://github.com/TheJokersThief/coding-agent-primitives/issues/27)) ([94a8029](https://github.com/TheJokersThief/coding-agent-primitives/commit/94a80291a5fae62199124764f1eaf638ae150a28))
