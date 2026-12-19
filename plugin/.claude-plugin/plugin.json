@@ -1,6 +1,6 @@
 {
   "name": "perch",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Wait on GitHub pull requests without a polling loop.",
   "author": {
     "name": "TheJokersThief"
