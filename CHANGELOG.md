@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/TheJokersThief/coding-agent-primitives/compare/v0.1.0...v0.1.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* repair the syntax error in the smoke script ([#37](https://github.com/TheJokersThief/coding-agent-primitives/issues/37)) ([bb7dbfa](https://github.com/TheJokersThief/coding-agent-primitives/commit/bb7dbfa55beaeb56cd9b4f3097af98bde2e3edca))
+
 ## 0.1.0 (2026-12-19)
 
 
