@@ -30,6 +30,7 @@ Do not write a polling loop, and do not run `perch pr watch` in Bash.
 - `[review]`, `[comment]`: run the command in `show="..."` to read the text.
 - `[end]`: the watch of this pull request ended.
 - `[polling]`: GitHub event streams are not available. The watch works, only slower.
+- `[update]`: a newer `perch` exists. If no `[updated]` line follows, tell the user, and run `perch update` only after they agree. Do not set `PERCH_AUTO_UPDATE` yourself.
 - `NEXT:`: do what this line says. It often gives the command that continues the watch.
 
 ## Rules
@@ -40,7 +41,7 @@ Do not write a polling loop, and do not run `perch pr watch` in Bash.
 
 ## Install or update
 
-This skill needs `perch` 0.1.0 or later. Check with `perch --version`. If `perch` is absent or older, tell the user, and ask before you run:
+This skill needs `perch` 0.1.0 or later. Check with `perch --version`. If `perch` is older, tell the user, and ask before you run `perch update` (0.2.0 or later). If it is absent or has no `update` command, ask before you run:
 
 ```
 go install github.com/TheJokersThief/coding-agent-primitives/cmd/perch@latest

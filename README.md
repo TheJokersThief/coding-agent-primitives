@@ -26,6 +26,8 @@ See [docs/](docs/README.md) for usage, design and development.
    claude plugin install perch@coding-agent-primitives
    ```
 
+To update, run `perch update`. For automatic updates, set `PERCH_AUTO_UPDATE=1`. See [usage](docs/usage.md#updates).
+
 ### Use
 
 | Command | Result |
