@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -116,7 +117,7 @@ func TestMissingGH(t *testing.T) {
 }
 
 func page(oid string, next bool, nodes string) []byte {
-	return []byte(`{"data":{"repository":{"pullRequest":{"state":"OPEN","commits":{"nodes":[{"commit":{"oid":"` + oid +
+	return []byte(`{"data":{"repository":{"pullRequest":{"state":"OPEN","headRefOid":"` + oid + `","commits":{"nodes":[{"commit":{"oid":"` + oid +
 		`","statusCheckRollup":{"contexts":{"pageInfo":{"hasNextPage":` + strconv.FormatBool(next) +
 		`,"endCursor":"c"},"nodes":[` + nodes + `]}}}}]}}}}}`)
 }
@@ -158,6 +159,47 @@ func TestStateRestartsTheChecksAfterAPush(t *testing.T) {
 	}
 	if len(s.Checks) != 1 || s.Checks[0].Name != "new" {
 		t.Errorf("got %+v", s.Checks)
+	}
+}
+
+// A push can also arrive while only the reviews have another page. The checks
+// that were already read then belong to the old commit.
+func TestStateStartsAgainAfterAPushBetweenReviewPages(t *testing.T) {
+	first := strings.Replace(string(page("a", false, checkRun("old", "CI", "", "FAILURE"))),
+		`"commits"`, `"reviews":{"pageInfo":{"hasNextPage":true,"endCursor":"r"},"nodes":[]},"commits"`, 1)
+	s, err := pages(
+		[]byte(first),
+		page("b", false, checkRun("ignored", "CI", "", "SUCCESS")),
+		page("b", false, checkRun("new", "CI", "", "SUCCESS")),
+	).State(context.Background(), pull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Head != "b" || len(s.Checks) != 1 || s.Checks[0].Name != "new" {
+		t.Errorf("got head %q checks %+v", s.Head, s.Checks)
+	}
+}
+
+func TestStateDropsOldChecksWhenTheNewCommitHasNone(t *testing.T) {
+	none := []byte(`{"data":{"repository":{"pullRequest":{"state":"OPEN","headRefOid":"b"}}}}`)
+	s, err := pages(page("a", true, checkRun("old", "CI", "", "FAILURE")), none, none).State(context.Background(), pull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Head != "b" || len(s.Checks) != 0 {
+		t.Errorf("got head %q checks %+v", s.Head, s.Checks)
+	}
+}
+
+func TestStateGivesUpOnAHeadThatKeepsChanging(t *testing.T) {
+	var responses [][]byte
+	for i := range 20 {
+		responses = append(responses, page(strconv.Itoa(i), true, ""))
+	}
+	_, err := pages(responses...).State(context.Background(), pull)
+	var e *Error
+	if !errors.As(err, &e) || e.Code != CodeGHFailed {
+		t.Errorf("got %v", err)
 	}
 }
 

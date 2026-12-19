@@ -28,7 +28,7 @@ value = 39.0
 path = "internal/github/gh.go"
 qualified = "State"
 metric = "cyclomatic"
-value = 19.0
+value = 20.0
 
 [[entry]]
 path = "internal/github/stack.go"

@@ -220,12 +220,16 @@ type response struct {
 	}
 }
 
+// maxReadRestarts stops a read of a head that does not stay the same.
+const maxReadRestarts = 3
+
 // State implements Client. It reads until the checks, reviews and comments
 // have no next page.
 func (g *GH) State(ctx context.Context, pr PR) (State, error) {
 	var s State
 	needChecks, needReviews, needComments := true, true, true
-	var checks, reviews, comments, head string
+	restarts := 0
+	var checks, reviews, comments string
 	var nodes []checkNode
 	for needChecks || needReviews || needComments {
 		args := []string{"api", "graphql", "--hostname", pr.Host,
@@ -250,6 +254,17 @@ func (g *GH) State(ctx context.Context, pr PR) (State, error) {
 			return State{}, unreadable(err)
 		}
 		p := r.Data.Repository.PullRequest
+		// A push between two pages makes the earlier pages, and the cursors,
+		// belong to the old commit. So start the whole read again.
+		if s.Head != "" && p.HeadRefOid != s.Head {
+			if restarts++; restarts > maxReadRestarts {
+				return State{}, &Error{Code: CodeGHFailed, Message: "the head commit changed during each read"}
+			}
+			s, nodes = State{}, nil
+			needChecks, needReviews, needComments = true, true, true
+			checks, reviews, comments = "", "", ""
+			continue
+		}
 		s.State, s.Mergeable = p.State, p.Mergeable
 		s.Draft, s.Head, s.Viewer = p.IsDraft, p.HeadRefOid, r.Data.Viewer.Login
 		if p.Author != nil {
@@ -258,16 +273,9 @@ func (g *GH) State(ctx context.Context, pr PR) (State, error) {
 		if needChecks {
 			needChecks = false
 			if n := p.Commits.Nodes; len(n) > 0 && n[0].Commit.StatusCheckRollup != nil {
-				commit := n[0].Commit
-				// A push between two pages makes the cursor and the earlier
-				// pages wrong, so start again with the new commit.
-				if checks != "" && commit.OID != head {
-					needChecks, checks, nodes = true, "", nil
-				} else {
-					page := commit.StatusCheckRollup.Contexts
-					head, nodes = commit.OID, append(nodes, page.Nodes...)
-					needChecks, checks = page.PageInfo.HasNextPage, page.PageInfo.EndCursor
-				}
+				page := n[0].Commit.StatusCheckRollup.Contexts
+				nodes = append(nodes, page.Nodes...)
+				needChecks, checks = page.PageInfo.HasNextPage, page.PageInfo.EndCursor
 			}
 		}
 		if needReviews {
