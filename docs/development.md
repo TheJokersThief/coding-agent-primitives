@@ -1,6 +1,6 @@
 # Development
 
-You need Go (see `go.mod` for the version), `gh` and golangci-lint 2.15.0.
+You need Go (see `go.mod` for the version), `gh`, golangci-lint 2.15.0 and [`bca`](https://github.com/dekobon/big-code-analysis) 2.7.0.
 
 ## Build and test
 
@@ -8,6 +8,13 @@ You need Go (see `go.mod` for the version), `gh` and golangci-lint 2.15.0.
 go build ./cmd/perch
 go test -race ./...
 golangci-lint run
+bca check
+```
+
+`bca check` limits the complexity and size of functions and files. The limits are in `bca.toml`. `.bca-baseline.toml` lists the functions that were over a limit when the gate started. The gate fails for a new one, and for a listed one that gets worse. When you make a listed function simpler, write the baseline again and commit it:
+
+```sh
+bca check --write-baseline .bca-baseline.toml
 ```
 
 The tests need no network. They use an in-memory GitHub client, a fake clock and, for end-to-end tests, a fake `gh` on `PATH`. The fixtures in `internal/github/testdata` come from real `gh` output, with names and IDs replaced.

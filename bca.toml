@@ -1,0 +1,19 @@
+# The metric gate. `bca check` reads this file; CI runs it.
+# Limits: https://dekobon.github.io/big-code-analysis/metrics.html
+paths = ["."]
+exclude_from = ".bcaignore"
+
+[check]
+baseline = ".bca-baseline.toml"
+
+# Exit points and Halstead effort are not limited. Exit points count the
+# ordinary early returns of Go, and effort repeated what complexity found.
+[thresholds]
+cognitive = 15
+cyclomatic = 15
+abc = 40
+nargs = 5
+nom = 30
+wmc = 60
+"loc.ploc" = 600
+"loc.sloc" = 1200
