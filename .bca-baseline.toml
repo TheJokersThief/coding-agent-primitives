@@ -19,18 +19,6 @@ metric = "cyclomatic"
 value = 20.0
 
 [[entry]]
-path = "internal/github/stack.go"
-qualified = "Stack"
-metric = "cognitive"
-value = 21.0
-
-[[entry]]
-path = "internal/github/stack.go"
-qualified = "Stack"
-metric = "cyclomatic"
-value = 19.0
-
-[[entry]]
 path = "internal/hook/hook.go"
 qualified = "judge"
 metric = "cognitive"
