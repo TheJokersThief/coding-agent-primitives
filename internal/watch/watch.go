@@ -99,7 +99,7 @@ func (t *tracked) change(tag, format string, args ...any) {
 
 // command is the command that continues the watch.
 func (r *run) command(prs ...github.PR) string {
-	c := "run under Monitor with " + monitorMS + ": perch pr watch"
+	c := "run with Monitor (" + monitorMS + "), or, only without a Monitor tool, as a background task: perch pr watch"
 	for _, pr := range prs {
 		c += " " + pr.URL
 	}

@@ -78,7 +78,7 @@ func TestWatchAndReset(t *testing.T) {
 	dir := t.TempDir()
 	code, out := perchIn(dir, "pr", "watch", "12", "--until", "merged", "--deadline", "1ns")
 	want := "[snapshot] pr=" + url + " state=open ci=none failed=0 review=none merge=clean others=0\n" +
-		"NEXT: the deadline passed; run under Monitor with timeout_ms 1800000: perch pr watch " + url + " --until merged\n"
+		"NEXT: the deadline passed; run with Monitor (timeout_ms 1800000), or, only without a Monitor tool, as a background task: perch pr watch " + url + " --until merged\n"
 	if code != 0 || out != want {
 		t.Errorf("got %d %q", code, out)
 	}
