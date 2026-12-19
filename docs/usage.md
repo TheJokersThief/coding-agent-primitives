@@ -10,6 +10,7 @@ To install `perch` and its Claude Code plugin, see the [README](../README.md).
 | `perch pr status [pr...]` | Prints the snapshot of each pull request. |
 | `perch pr show <item> --pr N` | Prints the text of a review or comment. `<item>` is `review/ID` or `comment/ID`. |
 | `perch pr reset [pr...]` | Forgets what the watch reported. |
+| `perch update [--check]` | Installs the latest release. `--check` only compares. |
 | `perch hook pretooluse` | Judges a tool call. The plugin uses it. |
 | `perch --version` | Prints the version. |
 
@@ -51,6 +52,8 @@ Each line starts with a tag. A line about one pull request has `pr=N`.
 | `[state]` | The pull request is a draft, is ready or is open again. |
 | `[conflict]` | The pull request has a merge conflict. |
 | `[merged]`, `[closed]` | The pull request is merged or closed. |
+| `[update]` | A newer release exists, or the result of `update --check`. |
+| `[updated]`, `[plugin]` | What an update installed. |
 | `[polling]` | Event streams are not available. |
 | `[end]` | The watch of one pull request ended. `reason=` says why. |
 | `[reset]` | `reset` removed the saved state. |
@@ -71,6 +74,19 @@ NEXT: fix the failed checks, push, then run under Monitor with timeout_ms 180000
 
 `others=` counts the reviews and comments of authors that are not trusted.
 
+## Updates
+
+`perch update` downloads the latest release for this computer, checks its SHA-256 against `checksums.txt`, and replaces the binary that runs. Then, if `claude` is on your `PATH`, it updates the plugin. Restart open Claude Code sessions after that. The checksum finds a damaged download. It does not prove who made the release.
+
+`perch pr watch` looks for a newer release at most one time a day. It prints `[update] current= latest=`.
+
+| Variable | Result |
+| --- | --- |
+| `PERCH_AUTO_UPDATE=1` | A watch that finds a newer release installs it, and the plugin. Off by default. The watch that runs continues with the old version. |
+| `PERCH_NO_UPDATE_CHECK=1` | No daily check, and no automatic update. |
+
+In Claude Code, you can set a variable in the `env` block of `settings.json`.
+
 ## Errors and exit codes
 
 | Exit code | Meaning |
@@ -86,6 +102,7 @@ NEXT: fix the failed checks, push, then run under Monitor with timeout_ms 180000
 | `gh_missing` | `gh` is not installed. |
 | `gh_failed` | Another `gh` failure. A running watch tries again. |
 | `already_watching` | A run of this session watches the pull request. The message gives the process ID. |
+| `update_failed` | `perch update` could not install the release. The installed `perch` did not change. |
 | `state_not_saved` | `perch` cannot write its state directory. |
 
 ## Polling

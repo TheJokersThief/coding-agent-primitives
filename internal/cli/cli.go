@@ -16,6 +16,7 @@ import (
 	"github.com/TheJokersThief/coding-agent-primitives/internal/hook"
 	"github.com/TheJokersThief/coding-agent-primitives/internal/safe"
 	"github.com/TheJokersThief/coding-agent-primitives/internal/snapshot"
+	"github.com/TheJokersThief/coding-agent-primitives/internal/update"
 	"github.com/TheJokersThief/coding-agent-primitives/internal/watch"
 )
 
@@ -33,6 +34,7 @@ Usage:
                                          Print the text of a review or comment.
   perch pr status [pr...] [--stack]      Print the state of pull requests.
   perch pr reset [pr...] [--stack]       Forget what the watch already reported.
+  perch update [--check]                 Install the latest release, or only compare.
   perch hook pretooluse                  Judge a tool call, for the Claude Code plugin.
   perch --version
 
@@ -61,6 +63,13 @@ type Env struct {
 	Events github.Listener
 	// Store keeps what a watch reported in this agent session.
 	Store watch.Store
+	// Updater finds newer releases. It can be nil.
+	Updater       *update.Updater
+	NoUpdateCheck bool
+	// AutoUpdate installs a newer release when a watch finds one.
+	AutoUpdate bool
+	// Claude runs the claude CLI, to update the plugin.
+	Claude func(ctx context.Context, args ...string) error
 }
 
 // Run executes one command and returns the exit code.
@@ -77,6 +86,8 @@ func Run(ctx context.Context, args []string, env Env) int {
 		}
 		hook.PreToolUse(env.Stdin, env.Stdout)
 		return exitOK
+	case args[0] == "update":
+		return selfUpdate(ctx, args[1:], env)
 	case args[0] != "pr":
 		return misuse(env.Stdout, "unknown command "+args[0])
 	case len(args) == 1 || isHelp(args[1]):
@@ -139,6 +150,7 @@ func pullRequest(ctx context.Context, command string, args []string, env Env) in
 	}
 
 	if command == "watch" {
+		notice(ctx, env)
 		return watch.Run(ctx, watch.Config{
 			Client: env.Client, Clock: env.Clock, Store: env.Store, Out: env.Stdout, Events: env.Events,
 			Until: until, Deadline: deadline, Stack: stack,

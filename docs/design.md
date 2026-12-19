@@ -15,6 +15,7 @@ An agent that waits for CI or a review often writes a polling loop. The loop blo
 | `internal/snapshot` | The trust rule and the snapshot line. |
 | `internal/hook` | The PreToolUse hook. |
 | `internal/safe` | Cleans text that other people control. |
+| `internal/update` | Finds, checks and installs a newer release. |
 | `internal/clock` | A clock that tests can control. |
 
 `perch` uses only the Go standard library. It calls `gh` for all GitHub access, so it has no token of its own.
