@@ -1,0 +1,12 @@
+{
+  "name": "perch",
+  "version": "0.1.1",
+  "description": "Wait on GitHub pull requests without a polling loop.",
+  "author": {
+    "name": "TheJokersThief"
+  },
+  "repository": "https://github.com/TheJokersThief/coding-agent-primitives",
+  "license": "MIT",
+  "skills": "./skills/",
+  "hooks": {}
+}

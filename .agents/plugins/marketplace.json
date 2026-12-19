@@ -1,0 +1,20 @@
+{
+  "name": "coding-agent-primitives",
+  "interface": {
+    "displayName": "Coding Agent Primitives"
+  },
+  "plugins": [
+    {
+      "name": "perch",
+      "source": {
+        "source": "local",
+        "path": "./plugin"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
