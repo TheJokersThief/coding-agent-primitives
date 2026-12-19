@@ -56,18 +56,6 @@ value = 25.0
 
 [[entry]]
 path = "internal/watch/watch.go"
-qualified = "diff"
-metric = "cognitive"
-value = 28.0
-
-[[entry]]
-path = "internal/watch/watch.go"
-qualified = "diff"
-metric = "cyclomatic"
-value = 25.0
-
-[[entry]]
-path = "internal/watch/watch.go"
 qualified = "step"
 metric = "cognitive"
 value = 16.0
@@ -83,12 +71,6 @@ path = "internal/watch/watch.go"
 qualified = "talk"
 metric = "cyclomatic"
 value = 20.0
-
-[[entry]]
-path = "internal/watch/watch.go"
-qualified = "talk::<anon@L359>"
-metric = "nargs"
-value = 6.0
 
 [[entry]]
 path = "scripts/prove-waiting.py"
