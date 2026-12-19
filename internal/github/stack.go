@@ -3,6 +3,7 @@ package github
 import (
 	"context"
 	"encoding/json"
+	"slices"
 )
 
 type branchPR struct {
@@ -38,45 +39,56 @@ func (g *GH) Stack(ctx context.Context, pr PR) ([]PR, error) {
 		return nil, err
 	}
 
-	var start *branchPR
-	for i := range open {
-		if open[i].Number == pr.Number {
-			start = &open[i]
-		}
-	}
-	if start == nil {
+	i := slices.IndexFunc(open, func(p branchPR) bool { return p.Number == pr.Number })
+	if i < 0 {
 		return []PR{pr}, nil
 	}
-	trunk := view.DefaultBranchRef.Name
+	start, trunk := open[i], view.DefaultBranchRef.Name
 	seen := map[int]bool{start.Number: true}
-	stack := []branchPR{*start}
-	// Below: the pull request whose head is the base of the lowest one.
-	for again := true; again; {
-		again = false
-		for _, p := range open {
-			low := stack[0]
-			if !seen[p.Number] && !p.IsCrossRepository && low.BaseRefName != trunk && p.HeadRefName == low.BaseRefName {
-				seen[p.Number], again = true, true
-				stack = append([]branchPR{p}, stack...)
-				break
-			}
-		}
-	}
-	// Above: each pull request whose base is the head of one from start up.
-	above := []branchPR{*start}
-	for i := 0; i < len(above); i++ {
-		for _, p := range open {
-			if !seen[p.Number] && !above[i].IsCrossRepository && above[i].HeadRefName != trunk && p.BaseRefName == above[i].HeadRefName {
-				seen[p.Number] = true
-				above = append(above, p)
-				stack = append(stack, p)
-			}
-		}
-	}
+	stack := append(below(open, start, trunk, seen), start)
+	stack = append(stack, above(open, start, trunk, seen)...)
 
 	prs := make([]PR, len(stack))
 	for i, p := range stack {
 		prs[i] = PR{URL: p.URL, Host: pr.Host, Owner: pr.Owner, Repo: pr.Repo, Number: p.Number}
 	}
 	return prs, nil
+}
+
+// below returns the chain under start, from the bottom up. Each one is the
+// pull request whose head is the base of the one above it.
+func below(open []branchPR, start branchPR, trunk string, seen map[int]bool) []branchPR {
+	var chain []branchPR
+	for low := start; low.BaseRefName != trunk; {
+		i := slices.IndexFunc(open, func(p branchPR) bool {
+			return !seen[p.Number] && !p.IsCrossRepository && p.HeadRefName == low.BaseRefName
+		})
+		if i < 0 {
+			break
+		}
+		low = open[i]
+		seen[low.Number] = true
+		chain = append(chain, low)
+	}
+	slices.Reverse(chain)
+	return chain
+}
+
+// above returns the pull requests over start: each one whose base is the head
+// of start or of one already found.
+func above(open []branchPR, start branchPR, trunk string, seen map[int]bool) []branchPR {
+	found := []branchPR{start}
+	for i := 0; i < len(found); i++ {
+		base := found[i]
+		if base.IsCrossRepository || base.HeadRefName == trunk {
+			continue
+		}
+		for _, p := range open {
+			if !seen[p.Number] && p.BaseRefName == base.HeadRefName {
+				seen[p.Number] = true
+				found = append(found, p)
+			}
+		}
+	}
+	return found[1:]
 }
