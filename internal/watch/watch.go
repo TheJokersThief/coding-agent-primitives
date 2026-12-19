@@ -270,6 +270,16 @@ func (t *tracked) baseline(s github.State, now time.Time) {
 // diff prints the changes since the last read and reports if a person whose
 // review counts submitted one.
 func (t *tracked) diff(s github.State, now time.Time) (reviewed bool) {
+	t.ensureMaps()
+	t.diffHead(s, now)
+	t.diffState(s)
+	t.diffConflict(s)
+	t.diffChecks(s, now)
+	return t.talk(s)
+}
+
+// ensureMaps covers a saved file that lacks a list.
+func (t *tracked) ensureMaps() {
 	if t.saved.Failed == nil {
 		t.saved.Failed = map[string]bool{}
 	}
@@ -279,11 +289,19 @@ func (t *tracked) diff(s github.State, now time.Time) (reviewed bool) {
 	if t.saved.Comments == nil {
 		t.saved.Comments = map[string]bool{}
 	}
-	if s.Head != t.saved.Head {
-		t.change("push", "sha=%s", short(s.Head))
-		t.saved.Head, t.saved.HeadSeen, t.saved.CIDone = s.Head, now, false
-		t.saved.Failed = map[string]bool{}
+}
+
+func (t *tracked) diffHead(s github.State, now time.Time) {
+	if s.Head == t.saved.Head {
+		return
 	}
+	t.change("push", "sha=%s", short(s.Head))
+	t.saved.Head, t.saved.HeadSeen, t.saved.CIDone = s.Head, now, false
+	t.saved.Failed = map[string]bool{}
+}
+
+// diffState reports a merge, a close, a reopen and a change of the draft flag.
+func (t *tracked) diffState(s github.State) {
 	if s.State != t.saved.State {
 		switch s.State {
 		case "MERGED":
@@ -303,6 +321,9 @@ func (t *tracked) diff(s github.State, now time.Time) (reviewed bool) {
 		t.change("state", "value=%s", value)
 		t.saved.Draft = s.Draft
 	}
+}
+
+func (t *tracked) diffConflict(s github.State) {
 	// UNKNOWN means that GitHub did not finish the calculation.
 	switch s.Mergeable {
 	case "CONFLICTING":
@@ -313,40 +334,49 @@ func (t *tracked) diff(s github.State, now time.Time) (reviewed bool) {
 	case "MERGEABLE":
 		t.saved.Conflict = false
 	}
+}
 
+// diffChecks reports each new failure, then the result once all checks ended.
+func (t *tracked) diffChecks(s github.State, now time.Time) {
 	for _, c := range s.Checks {
 		switch {
 		case !c.Done:
 			delete(t.saved.Failed, c.ID)
 			t.saved.CIDone = false
 		case c.Failed && !t.saved.Failed[c.ID]:
-			line := fmt.Sprintf("check=\"%s\" sha=%s", safe.Line(c.Name, maxName), short(s.Head))
-			// An external service sets this URL, so only a plain one is shown.
-			if u := safe.Line(c.URL, maxURL); u == c.URL && strings.HasPrefix(u, "https://") && !strings.Contains(u, " ") {
-				line += " url=" + u
-			}
-			t.change("ci_failed", "%s", line)
-			t.saved.Failed[c.ID] = true
-			t.saved.CIDone = false
+			t.ciFailed(c, s.Head)
 		}
 	}
 	if !t.saved.CIDone && t.complete(s, now) {
-		passed, failed, skipped := 0, 0, 0
-		for _, c := range s.Checks {
-			switch {
-			case c.Failed:
-				failed++
-			case c.Skipped:
-				skipped++
-			default:
-				passed++
-			}
-		}
-		t.change("ci_complete", "passed=%d failed=%d skipped=%d", passed, failed, skipped)
-		t.saved.CIDone = true
+		t.ciComplete(s.Checks)
 	}
+}
 
-	return t.talk(s)
+func (t *tracked) ciFailed(c github.Check, head string) {
+	line := fmt.Sprintf("check=\"%s\" sha=%s", safe.Line(c.Name, maxName), short(head))
+	// An external service sets this URL, so only a plain one is shown.
+	if u := safe.Line(c.URL, maxURL); u == c.URL && strings.HasPrefix(u, "https://") && !strings.Contains(u, " ") {
+		line += " url=" + u
+	}
+	t.change("ci_failed", "%s", line)
+	t.saved.Failed[c.ID] = true
+	t.saved.CIDone = false
+}
+
+func (t *tracked) ciComplete(checks []github.Check) {
+	passed, failed, skipped := 0, 0, 0
+	for _, c := range checks {
+		switch {
+		case c.Failed:
+			failed++
+		case c.Skipped:
+			skipped++
+		default:
+			passed++
+		}
+	}
+	t.change("ci_complete", "passed=%d failed=%d skipped=%d", passed, failed, skipped)
+	t.saved.CIDone = true
 }
 
 // talk prints the new reviews and comments. It reports if a review that ends a
@@ -356,7 +386,7 @@ func (t *tracked) talk(s github.State) (reviewed bool) {
 	printed, more := 0, 0
 	// item prints one line, or counts it for a later read if the read already
 	// printed many. A notification with too many lines loses some of them.
-	item := func(seen map[string]bool, tag, kind, id string, a github.Author, detail string) (show string) {
+	item := func(seen map[string]bool, kind, id string, a github.Author, detail string) (show string) {
 		if printed == maxItems {
 			more++
 			return ""
@@ -371,7 +401,7 @@ func (t *tracked) talk(s github.State) (reviewed bool) {
 			who += " you=true"
 		}
 		show = t.showCommand(kind, id)
-		t.change(tag, "%s%s show=\"%s\"", who, detail, show)
+		t.change(kind, "%s%s show=\"%s\"", who, detail, show)
 		return show
 	}
 
@@ -383,7 +413,7 @@ func (t *tracked) talk(s github.State) (reviewed bool) {
 			t.saved.Reviews[v.ID] = true
 			continue
 		}
-		show := item(t.saved.Reviews, "review", "review", v.ID, v.Author,
+		show := item(t.saved.Reviews, "review", v.ID, v.Author,
 			fmt.Sprintf(" verdict=%s inline=%d", strings.ToLower(v.Verdict), v.Inline))
 		counts := trusted(v.Author) && (t.BotsCount || !v.Author.Bot) &&
 			v.Author.Login != s.Viewer && v.Author.Login != s.PRAuthor
@@ -400,7 +430,7 @@ func (t *tracked) talk(s github.State) (reviewed bool) {
 			t.saved.Comments[v.ID] = true
 			continue
 		}
-		item(t.saved.Comments, "comment", "comment", v.ID, v.Author, "")
+		item(t.saved.Comments, "comment", v.ID, v.Author, "")
 	}
 	if more > 0 {
 		t.change("more", "count=%d", more)
