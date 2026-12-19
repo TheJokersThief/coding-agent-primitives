@@ -1,6 +1,6 @@
 # Usage
 
-To install `perch` and its Claude Code plugin, see the [README](../README.md).
+To install `perch` and its plugin, see the [README](../README.md).
 
 ## Commands
 
@@ -11,7 +11,7 @@ To install `perch` and its Claude Code plugin, see the [README](../README.md).
 | `perch pr show <item> --pr N` | Prints the text of a review or comment. `<item>` is `review/ID` or `comment/ID`. |
 | `perch pr reset [pr...]` | Forgets what the watch reported. |
 | `perch update [--check]` | Installs the latest release. `--check` only compares. |
-| `perch hook pretooluse` | Judges a tool call. The plugin uses it. |
+| `perch hook pretooluse` | Judges a tool call. The Claude Code plugin uses it. |
 | `perch --version` | Prints the version. |
 
 `[pr]` is a URL, a number or a branch. Without it, `perch` uses the current branch. `-R owner/repo` selects a repository and needs `[pr]`. All the pull requests of one command must be in one repository.
@@ -31,9 +31,11 @@ To install `perch` and its Claude Code plugin, see the [README](../README.md).
 
 A merge, a close or a merge conflict ends the watch for each `--until` value.
 
-## Use in Claude Code
+## Use with Monitor
 
 Run `watch` with the Monitor tool and `timeout_ms` 1800000. A run ends after 29 minutes, before Monitor stops it, and prints the command that starts the next run. After two quiet runs, `perch` tells the agent to stop and to tell the user.
+
+An agent without a Monitor tool, such as Codex or Antigravity, runs `watch` as a background task and reads the output later. This is not tested.
 
 ## Output lines
 
@@ -69,14 +71,14 @@ Example:
 [ci_failed] pr=12 check="lint" sha=abc1234 url=https://github.com/o/r/actions/runs/1
 [ci_complete] pr=12 passed=2 failed=1 skipped=0
 [end] pr=12 reason=checks_complete
-NEXT: fix the failed checks, push, then run under Monitor with timeout_ms 1800000: perch pr watch https://github.com/o/r/pull/12
+NEXT: fix the failed checks, push, then run with Monitor (timeout_ms 1800000), or, only without a Monitor tool, as a background task: perch pr watch https://github.com/o/r/pull/12
 ```
 
 `others=` counts the reviews and comments of authors that are not trusted.
 
 ## Updates
 
-`perch update` downloads the latest release for this computer, checks its SHA-256 against `checksums.txt`, and replaces the binary that runs. Then, if `claude` is on your `PATH`, it updates the plugin. Restart open Claude Code sessions after that. The checksum finds a damaged download. It does not prove who made the release.
+`perch update` downloads the latest release for this computer, checks its SHA-256 against `checksums.txt`, and replaces the binary that runs. Then, if `claude` is on your `PATH`, it updates the plugin. Restart open Claude Code sessions after that. It does not update the plugin for Codex or Antigravity: see the [README](../README.md). The checksum finds a damaged download. It does not prove who made the release.
 
 `perch pr watch` looks for a newer release at most one time a day. It prints `[update] current= latest=`.
 
@@ -120,11 +122,11 @@ In Claude Code, you can set a variable in the `env` block of `settings.json`.
 
 ## State
 
-`perch` saves what it reported, for each pull request and agent session, so that a second run shows only new changes. The directory is `perch` in the user cache directory. `PERCH_STATE_DIR` changes it. The session is `CLAUDE_CODE_SESSION_ID`.
+`perch` saves what it reported, for each pull request and agent session, so that a second run shows only new changes. The directory is `perch` in the user cache directory. `PERCH_STATE_DIR` changes it. The session is `CLAUDE_CODE_SESSION_ID`. Without it, all sessions share the saved state. Then a new session can miss lines that an earlier session reported, and a second watch of one pull request reports `already_watching`. `perch pr reset` forgets the saved state.
 
 ## The plugin hook
 
-The hook denies these commands and names the `perch` command to use:
+Only the Claude Code plugin has the hook. The hook denies these commands and names the `perch` command to use:
 
 - `perch pr watch` in a foreground Bash call.
 - A loop or a `sleep` around a read of a pull request.

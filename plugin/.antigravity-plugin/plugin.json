@@ -1,0 +1,7 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "perch",
+  "displayName": "perch",
+  "version": "0.1.1",
+  "description": "Wait on GitHub pull requests without a polling loop."
+}

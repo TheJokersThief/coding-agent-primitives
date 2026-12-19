@@ -46,7 +46,7 @@ func TestEachPullRequestEndsOnItsOwn(t *testing.T) {
 		"[snapshot] pr=https://github.com/o/r/pull/13 state=open ci=0/1 failed=0 review=none merge=clean others=0",
 		"[merged] pr=12",
 		"[end] pr=12 reason=merged",
-		"NEXT: the deadline passed; run under Monitor with timeout_ms 1800000: perch pr watch https://github.com/o/r/pull/13 --until merged")
+		"NEXT: the deadline passed; run with Monitor (timeout_ms 1800000), or, only without a Monitor tool, as a background task: perch pr watch https://github.com/o/r/pull/13 --until merged")
 }
 
 func TestAnErrorOfOnePullRequestKeepsTheOthers(t *testing.T) {

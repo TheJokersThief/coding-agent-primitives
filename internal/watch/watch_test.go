@@ -102,7 +102,7 @@ func expect(t *testing.T, got []string, want ...string) {
 	}
 }
 
-const rearm = "run under Monitor with timeout_ms 1800000: perch pr watch " + url
+const rearm = "run with Monitor (timeout_ms 1800000), or, only without a Monitor tool, as a background task: perch pr watch " + url
 
 func TestChecksReportFailuresAtOnceAndEndWhenAllComplete(t *testing.T) {
 	lint := check("lint", "fail")

@@ -26,7 +26,24 @@ See [docs/](docs/README.md) for usage, design and development.
    claude plugin install perch@coding-agent-primitives
    ```
 
-To update, run `perch update`. For automatic updates, set `PERCH_AUTO_UPDATE=1`. See [usage](docs/usage.md#updates).
+4. For Codex (not tested), add the marketplace:
+
+   ```sh
+   codex plugin marketplace add TheJokersThief/coding-agent-primitives
+   ```
+
+   Then start `codex`, enter `/plugins`, select `perch` and install it. To update, run `codex plugin marketplace upgrade` and install `perch` again.
+
+5. For Antigravity (not tested), clone this repository and install the plugin:
+
+   ```sh
+   git clone https://github.com/TheJokersThief/coding-agent-primitives
+   agy plugin install ./coding-agent-primitives/plugin
+   ```
+
+   To update, run `git pull` in the clone and install the plugin again.
+
+`perch update` updates the plugin for Claude Code only. To update, run `perch update`. For automatic updates, set `PERCH_AUTO_UPDATE=1`. See [usage](docs/usage.md#updates).
 
 ### Use
 
@@ -42,10 +59,10 @@ To update, run `perch update`. For automatic updates, set `PERCH_AUTO_UPDATE=1`.
 
 `<pr>` is a URL, a number or a branch. Run `perch help` for all flags.
 
-In Claude Code, run `perch pr watch` with the Monitor tool and `timeout_ms` 1800000.
+In Claude Code, run `perch pr watch` with the Monitor tool and `timeout_ms` 1800000. In an agent without a Monitor tool, run it as a background task.
 
 Only the owner, members, collaborators, reviewers with push access and bots wake a watch. Text from other people appears only when you run `perch pr show`, between markers that say it is untrusted.
 
 ### The plugin hook
 
-The hook denies a foreground `perch pr watch`, loops and `sleep` calls that read a pull request, `gh pr checks --watch` and `gh event listen`. To run such a command on purpose, add the comment `# perch:allow` to it.
+Only the Claude Code plugin has the hook. The hook denies a foreground `perch pr watch`, loops and `sleep` calls that read a pull request, `gh pr checks --watch` and `gh event listen`. To run such a command on purpose, add the comment `# perch:allow` to it.

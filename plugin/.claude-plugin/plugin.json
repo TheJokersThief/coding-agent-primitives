@@ -6,5 +6,6 @@
     "name": "TheJokersThief"
   },
   "repository": "https://github.com/TheJokersThief/coding-agent-primitives",
-  "license": "MIT"
+  "license": "MIT",
+  "hooks": "./hooks/claude-code.json"
 }
