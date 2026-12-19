@@ -23,6 +23,11 @@ Usage:
   perch pr watch [pr] [-R owner/repo]    Print a line for each change until the watch ends.
       --until checks|review|merged       When the watch ends. Default: checks.
       --deadline 29m                     When one run ends.
+      --all-authors                      Also report authors that are not trusted.
+      --bot-comments                     Also report conversation comments of bots.
+      --bots-count                       A bot review ends --until review.
+  perch pr show <item> --pr N [-R owner/repo]
+                                         Print the text of a review or comment.
   perch pr status [pr] [-R owner/repo]   Print the state of a pull request.
   perch pr reset [pr] [-R owner/repo]    Forget what the watch already reported.
   perch --version
@@ -67,6 +72,8 @@ func Run(ctx context.Context, args []string, env Env) int {
 		return help(env.Stdout)
 	}
 	switch args[1] {
+	case "show":
+		return show(ctx, args[2:], env)
 	case "status", "watch", "reset":
 		return pullRequest(ctx, args[1], args[2:], env)
 	}
@@ -83,12 +90,16 @@ func help(stdout io.Writer) int {
 func pullRequest(ctx context.Context, command string, args []string, env Env) int {
 	var repo, until string
 	var deadline time.Duration
+	var allAuthors, botComments, botsCount bool
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	flags.StringVar(&repo, "R", "", "owner/repo")
 	if command == "watch" {
 		flags.StringVar(&until, "until", watch.UntilChecks, "checks, review or merged")
 		flags.DurationVar(&deadline, "deadline", defaultDeadline, "when the run ends")
+		flags.BoolVar(&allAuthors, "all-authors", false, "")
+		flags.BoolVar(&botComments, "bot-comments", false, "")
+		flags.BoolVar(&botsCount, "bots-count", false, "")
 	}
 
 	positional, err := parse(flags, args)
@@ -122,6 +133,7 @@ func pullRequest(ctx context.Context, command string, args []string, env Env) in
 		return watch.Run(ctx, watch.Config{
 			Client: env.Client, Clock: env.Clock, Store: env.Store, Out: env.Stdout, Events: env.Events,
 			Until: until, Deadline: deadline,
+			AllAuthors: allAuthors, BotComments: botComments, BotsCount: botsCount,
 		}, pr)
 	case "reset":
 		if err := env.Store.Delete(pr.URL); err != nil {

@@ -31,6 +31,7 @@ const (
 	maxQuiet    = 2               // runs with no change before perch says stop
 	maxName     = 80              // characters of a check name
 	maxURL      = 200             // characters of a check URL
+	maxItems    = 10              // review and comment lines in one read
 	monitorMS   = "timeout_ms 1800000"
 )
 
@@ -44,6 +45,12 @@ type Config struct {
 	Deadline time.Duration
 	// Events wakes the watch at once. Without it, the watch only polls.
 	Events github.Listener
+	// AllAuthors also reports authors that are not trusted.
+	AllAuthors bool
+	// BotComments also reports the conversation comments of bots.
+	BotComments bool
+	// BotsCount lets the review of a bot end a review wait.
+	BotsCount bool
 }
 
 type run struct {
@@ -53,6 +60,8 @@ type run struct {
 	changed bool
 	// listening is set while the event stream is open.
 	listening bool
+	// review is the command that shows the review that ended the wait.
+	review string
 }
 
 func (r *run) printf(format string, args ...any) {
@@ -69,6 +78,14 @@ func (r *run) command() string {
 	c := "run under Monitor with " + monitorMS + ": perch pr watch " + r.pr.URL
 	if r.Until != UntilChecks {
 		c += " --until " + r.Until
+	}
+	for _, flag := range []struct {
+		set  bool
+		name string
+	}{{r.AllAuthors, " --all-authors"}, {r.BotComments, " --bot-comments"}, {r.BotsCount, " --bots-count"}} {
+		if flag.set {
+			c += flag.name
+		}
 	}
 	return c
 }
@@ -159,10 +176,13 @@ func (r *run) store() {
 func (r *run) baseline(s github.State, now time.Time) {
 	r.saved = saved{
 		Head: s.Head, HeadSeen: now, State: s.State, Draft: s.Draft,
-		Failed: map[string]bool{}, Reviews: map[string]bool{},
+		Failed: map[string]bool{}, Reviews: map[string]bool{}, Comments: map[string]bool{},
 	}
 	for _, v := range s.Reviews {
 		r.saved.Reviews[v.ID] = true
+	}
+	for _, v := range s.Comments {
+		r.saved.Comments[v.ID] = true
 	}
 }
 
@@ -174,6 +194,9 @@ func (r *run) diff(s github.State, now time.Time) (reviewed bool) {
 	}
 	if r.saved.Reviews == nil {
 		r.saved.Reviews = map[string]bool{}
+	}
+	if r.saved.Comments == nil {
+		r.saved.Comments = map[string]bool{}
 	}
 	if s.Head != r.saved.Head {
 		r.change("[push] sha=%s", short(s.Head))
@@ -242,17 +265,75 @@ func (r *run) diff(s github.State, now time.Time) (reviewed bool) {
 		r.saved.CIDone = true
 	}
 
+	return r.talk(s)
+}
+
+// talk prints the new reviews and comments. It reports if a review that ends a
+// review wait is among them.
+func (r *run) talk(s github.State) (reviewed bool) {
 	trusted := snapshot.Trust(s)
+	printed, more := 0, 0
+	// item prints one line, or counts it for a later read if the read already
+	// printed many. A notification with too many lines loses some of them.
+	item := func(seen map[string]bool, tag, kind, id string, a github.Author, detail string) (show string) {
+		if printed == maxItems {
+			more++
+			return ""
+		}
+		seen[id] = true
+		printed++
+		who := fmt.Sprintf("by=%s assoc=%s", safe.Line(a.Login, maxName), safe.Line(a.Association, maxName))
+		if a.Bot {
+			who += " bot=true"
+		}
+		if a.Login == s.Viewer {
+			who += " you=true"
+		}
+		show = r.showCommand(kind, id)
+		r.change("[%s] %s%s show=\"%s\"", tag, who, detail, show)
+		return show
+	}
+
 	for _, v := range s.Reviews {
 		if r.saved.Reviews[v.ID] {
 			continue
 		}
-		r.saved.Reviews[v.ID] = true
-		if trusted(v.Author) && !v.Author.Bot && v.Author.Login != s.Viewer && v.Author.Login != s.PRAuthor {
-			reviewed = true
+		if !r.AllAuthors && !trusted(v.Author) && v.Author.Login != s.Viewer {
+			r.saved.Reviews[v.ID] = true
+			continue
+		}
+		show := item(r.saved.Reviews, "review", "review", v.ID, v.Author,
+			fmt.Sprintf(" verdict=%s inline=%d", strings.ToLower(v.Verdict), v.Inline))
+		counts := trusted(v.Author) && (r.BotsCount || !v.Author.Bot) &&
+			v.Author.Login != s.Viewer && v.Author.Login != s.PRAuthor
+		if show != "" && counts {
+			reviewed, r.review = true, show
 		}
 	}
+	for _, v := range s.Comments {
+		if r.saved.Comments[v.ID] {
+			continue
+		}
+		wakes := r.AllAuthors || trusted(v.Author) || v.Author.Login == s.Viewer
+		if v.Author.Bot && !r.BotComments || !wakes {
+			r.saved.Comments[v.ID] = true
+			continue
+		}
+		item(r.saved.Comments, "comment", "comment", v.ID, v.Author, "")
+	}
+	if more > 0 {
+		r.change("[more] count=%d", more)
+	}
 	return reviewed
+}
+
+// showCommand is the command that prints the text of a review or comment.
+func (r *run) showCommand(kind, id string) string {
+	repo := r.pr.Owner + "/" + r.pr.Repo
+	if r.pr.Host != "github.com" {
+		repo = r.pr.Host + "/" + repo
+	}
+	return fmt.Sprintf("perch pr show %s/%s -R %s --pr %d", kind, id, repo, r.pr.Number)
 }
 
 // complete reports if every check of the head commit has a result. A failure
@@ -296,6 +377,8 @@ func (r *run) finish(reason string, s github.State) {
 	}
 	r.printf("[end] reason=%s", reason)
 	switch {
+	case reason == "reviewed":
+		r.printf("NEXT: read the review: %s", r.review)
 	case reason == "conflict":
 		r.printf("NEXT: resolve the merge conflict, push, then %s", r.command())
 	case reason == "checks_complete" && anyFailed(s):

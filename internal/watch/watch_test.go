@@ -36,6 +36,10 @@ func (w world) Resolve(context.Context, string, string) (github.PR, error) {
 	return github.PR{URL: url}, nil
 }
 
+func (w world) Item(context.Context, github.PR, string, string) (github.Item, error) {
+	return github.Item{}, nil
+}
+
 func (w world) State(context.Context, github.PR) (github.State, error) {
 	return w.at(w.clock.now.Sub(start))
 }
@@ -214,7 +218,7 @@ func TestOnlyANewReviewByATrustedPersonEndsAReviewWait(t *testing.T) {
 	if got := h.clock.now.Sub(start); got != 3*time.Minute {
 		t.Errorf("ended after %v: %v", got, out)
 	}
-	if out[len(out)-1] != "[end] reason=reviewed" {
+	if out[len(out)-2] != "[end] reason=reviewed" {
 		t.Errorf("got %v", out)
 	}
 }

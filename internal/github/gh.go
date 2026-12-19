@@ -206,10 +206,15 @@ type response struct {
 				}
 				Reviews connection[struct {
 					actor
-					ID, State                 string
+					FullDatabaseID            string
+					Comments                  struct{ TotalCount int }
+					State                     string
 					AuthorCanPushToRepository bool
 				}]
-				Comments connection[actor]
+				Comments connection[struct {
+					actor
+					FullDatabaseID string
+				}]
 			}
 		}
 	}
@@ -271,14 +276,14 @@ func (g *GH) State(ctx context.Context, pr PR) (State, error) {
 				if v.State != "PENDING" {
 					author := v.author()
 					author.CanPush = v.AuthorCanPushToRepository
-					s.Reviews = append(s.Reviews, Review{ID: v.ID, Author: author, Verdict: v.State})
+					s.Reviews = append(s.Reviews, Review{ID: v.FullDatabaseID, Author: author, Verdict: v.State, Inline: v.Comments.TotalCount})
 				}
 			}
 			needReviews, reviews = p.Reviews.PageInfo.HasNextPage, p.Reviews.PageInfo.EndCursor
 		}
 		if needComments {
 			for _, v := range p.Comments.Nodes {
-				s.Comments = append(s.Comments, Comment{Author: v.author()})
+				s.Comments = append(s.Comments, Comment{ID: v.FullDatabaseID, Author: v.author()})
 			}
 			needComments, comments = p.Comments.PageInfo.HasNextPage, p.Comments.PageInfo.EndCursor
 		}
