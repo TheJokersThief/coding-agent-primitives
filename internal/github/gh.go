@@ -220,11 +220,15 @@ type response struct {
 	}
 }
 
+// maxReadRestarts stops a read of a head that does not stay the same.
+const maxReadRestarts = 3
+
 // State implements Client. It reads until the checks, reviews and comments
 // have no next page.
 func (g *GH) State(ctx context.Context, pr PR) (State, error) {
 	var s State
 	needChecks, needReviews, needComments := true, true, true
+	restarts := 0
 	var checks, reviews, comments string
 	var nodes []checkNode
 	for needChecks || needReviews || needComments {
@@ -253,6 +257,9 @@ func (g *GH) State(ctx context.Context, pr PR) (State, error) {
 		// A push between two pages makes the earlier pages, and the cursors,
 		// belong to the old commit. So start the whole read again.
 		if s.Head != "" && p.HeadRefOid != s.Head {
+			if restarts++; restarts > maxReadRestarts {
+				return State{}, &Error{Code: CodeGHFailed, Message: "the head commit changed during each read"}
+			}
 			s, nodes = State{}, nil
 			needChecks, needReviews, needComments = true, true, true
 			checks, reviews, comments = "", "", ""

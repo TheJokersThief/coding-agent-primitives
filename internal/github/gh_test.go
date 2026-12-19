@@ -191,6 +191,18 @@ func TestStateDropsOldChecksWhenTheNewCommitHasNone(t *testing.T) {
 	}
 }
 
+func TestStateGivesUpOnAHeadThatKeepsChanging(t *testing.T) {
+	var responses [][]byte
+	for i := range 20 {
+		responses = append(responses, page(strconv.Itoa(i), true, ""))
+	}
+	_, err := pages(responses...).State(context.Background(), pull)
+	var e *Error
+	if !errors.As(err, &e) || e.Code != CodeGHFailed {
+		t.Errorf("got %v", err)
+	}
+}
+
 func TestInterruptedCallSaysSo(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
