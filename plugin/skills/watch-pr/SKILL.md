@@ -1,17 +1,28 @@
 ---
 name: watch-pr
-description: Use when you must wait for something on a GitHub pull request (CI checks, a review, a comment, a merge), or check on a pull request you opened or pushed to. Runs perch under the Monitor tool instead of a polling loop.
+description: Use when you must wait for something on a GitHub pull request (CI checks, a review, a comment, a merge), or check on a pull request you opened or pushed to. Runs perch in the background instead of a polling loop.
 ---
 
 # Watch a pull request
 
-Run `perch` with the **Monitor** tool. Each line that it prints wakes you. Do other work, or end your turn, until a line arrives.
+## Start the watch
+
+**With a Monitor tool** (Claude Code): run `perch` with it. Each line that it prints wakes you. Do other work, or end your turn, until a line arrives. Do not run `perch pr watch` in Bash.
 
 ```
 Monitor(command: "perch pr watch <url>", description: "PR <number>", timeout_ms: 1800000)
 ```
 
-Do not write a polling loop, and do not run `perch pr watch` in Bash.
+**Without a Monitor tool** (for example Codex or Antigravity): run `perch pr watch <url>` as a background task or in a background terminal. These agents do not document a notice for each output line, so:
+
+- If your agent can wait for the task to end, use that.
+- If not, read the output when your other work is done, or when the user asks. If you have no other work, tell the user to prompt you again.
+- `[end] reason=deadline` means that you must start the watch again.
+- If you cannot run a background task, or the agent blocks `perch pr watch`, tell the user. Do not run the watch in the foreground.
+- These agents give `perch` no session ID. Run `perch pr reset <url>` before your first watch of a pull request. On `already_watching`, tell the user that this session gets no lines.
+- If a sandbox blocks `gh` or the cache directory, ask the user for approval. `PERCH_STATE_DIR` can name a directory that you can write to.
+
+Do not write a polling loop.
 
 | You want | Command |
 | --- | --- |
@@ -21,7 +32,7 @@ Do not write a polling loop, and do not run `perch pr watch` in Bash.
 | A whole stack | `perch pr watch <url> --stack` |
 | The state now, one time (Bash) | `perch pr status <url>` |
 
-`<url>` can also be a number or a branch. One Monitor task covers several pull requests: `perch pr watch 12 13`.
+`<url>` can also be a number or a branch. One task covers several pull requests: `perch pr watch 12 13`.
 
 ## Read the lines
 
