@@ -120,7 +120,8 @@ func (a actor) author() Author {
 type checkNode struct {
 	Typename                 string `json:"__typename"`
 	Name, Status, Conclusion string // CheckRun
-	StartedAt                string // CheckRun
+	StartedAt, DetailsURL    string // CheckRun
+	TargetURL                string // StatusContext
 	CheckSuite               *struct {
 		WorkflowRun *struct {
 			Event    string
@@ -162,15 +163,21 @@ func newest(nodes []checkNode) []Check {
 }
 
 func (n checkNode) check() Check {
+	k := n.key()
 	if n.Typename == "StatusContext" {
 		return Check{
+			ID:     strings.Join(k[:], "\x00"),
 			Name:   n.Context,
+			URL:    n.TargetURL,
+			Status: true,
 			Done:   n.State != "PENDING" && n.State != "EXPECTED",
 			Failed: n.State == "FAILURE" || n.State == "ERROR",
 		}
 	}
-	c := Check{Name: n.Name, Done: n.Status == "COMPLETED"}
+	c := Check{ID: strings.Join(k[:], "\x00"), Name: n.Name, URL: n.DetailsURL, Done: n.Status == "COMPLETED"}
 	switch n.Conclusion {
+	case "SKIPPED", "NEUTRAL":
+		c.Skipped = true
 	case "FAILURE", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE", "ACTION_REQUIRED", "STALE":
 		c.Failed = true
 	}
@@ -179,9 +186,12 @@ func (n checkNode) check() Check {
 
 type response struct {
 	Data struct {
+		Viewer     struct{ Login string }
 		Repository struct {
 			PullRequest struct {
 				State, Mergeable string
+				IsDraft          bool
+				HeadRefOid       string
 				Author           *struct{ Login string }
 				Commits          struct {
 					Nodes []struct {
@@ -193,7 +203,7 @@ type response struct {
 				}
 				Reviews connection[struct {
 					actor
-					State                     string
+					ID, State                 string
 					AuthorCanPushToRepository bool
 				}]
 				Comments connection[actor]
@@ -233,6 +243,7 @@ func (g *GH) State(ctx context.Context, pr PR) (State, error) {
 		}
 		p := r.Data.Repository.PullRequest
 		s.State, s.Mergeable = p.State, p.Mergeable
+		s.Draft, s.Head, s.Viewer = p.IsDraft, p.HeadRefOid, r.Data.Viewer.Login
 		if p.Author != nil {
 			s.PRAuthor = p.Author.Login
 		}
@@ -257,7 +268,7 @@ func (g *GH) State(ctx context.Context, pr PR) (State, error) {
 				if v.State != "PENDING" {
 					author := v.author()
 					author.CanPush = v.AuthorCanPushToRepository
-					s.Reviews = append(s.Reviews, Review{Author: author, Verdict: v.State})
+					s.Reviews = append(s.Reviews, Review{ID: v.ID, Author: author, Verdict: v.State})
 				}
 			}
 			needReviews, reviews = p.Reviews.PageInfo.HasNextPage, p.Reviews.PageInfo.EndCursor

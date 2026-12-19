@@ -4,10 +4,13 @@ const stateQuery = `
 query($owner: String!, $repo: String!, $number: Int!,
   $needChecks: Boolean!, $needReviews: Boolean!, $needComments: Boolean!,
   $checks: String, $reviews: String, $comments: String) {
+  viewer { login }
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $number) {
       state
       mergeable
+      isDraft
+      headRefOid
       author { login }
       commits(last: 1) @include(if: $needChecks) {
         nodes { commit { oid statusCheckRollup {
@@ -16,17 +19,17 @@ query($owner: String!, $repo: String!, $number: Int!,
             nodes {
               __typename
               ... on CheckRun {
-                name status conclusion startedAt
+                name status conclusion startedAt detailsUrl
                 checkSuite { workflowRun { event workflow { name } } }
               }
-              ... on StatusContext { context state }
+              ... on StatusContext { context state targetUrl }
             }
           }
         } } }
       }
       reviews(first: 100, after: $reviews) @include(if: $needReviews) {
         pageInfo { hasNextPage endCursor }
-        nodes { state authorAssociation authorCanPushToRepository author { __typename login } }
+        nodes { id state authorAssociation authorCanPushToRepository author { __typename login } }
       }
       comments(first: 100, after: $comments) @include(if: $needComments) {
         pageInfo { hasNextPage endCursor }
