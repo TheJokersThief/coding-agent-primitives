@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0](https://github.com/TheJokersThief/coding-agent-primitives/compare/v0.1.1...v0.2.0) (2026-12-19)
+
+
+### Features
+
+* add perch update, a daily update notice and opt-in auto-update ([#39](https://github.com/TheJokersThief/coding-agent-primitives/issues/39)) ([d4da853](https://github.com/TheJokersThief/coding-agent-primitives/commit/d4da853f7fa007be2da2e6f884fee7c8f018ad33))
+* publish the plugin for Codex and Antigravity ([#47](https://github.com/TheJokersThief/coding-agent-primitives/issues/47)) ([48aa22f](https://github.com/TheJokersThief/coding-agent-primitives/commit/48aa22f66712e4913177263a5c5fbf4e835a53e4))
+
+
+### Bug Fixes
+
+* start the state read again when a push arrives between pages ([#42](https://github.com/TheJokersThief/coding-agent-primitives/issues/42)) ([7ef2bd0](https://github.com/TheJokersThief/coding-agent-primitives/commit/7ef2bd0268033dd5a243b2ffee9a2daa5d5b0f01))
+
 ## [0.1.1](https://github.com/TheJokersThief/coding-agent-primitives/compare/v0.1.0...v0.1.1) (2026-12-19)
 
 
