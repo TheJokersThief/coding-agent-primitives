@@ -191,33 +191,35 @@ type response struct {
 	Data struct {
 		Viewer     struct{ Login string }
 		Repository struct {
-			PullRequest struct {
-				State, Mergeable string
-				IsDraft          bool
-				HeadRefOid       string
-				Author           *struct{ Login string }
-				Commits          struct {
-					Nodes []struct {
-						Commit struct {
-							OID               string
-							StatusCheckRollup *struct{ Contexts connection[checkNode] }
-						}
-					}
-				}
-				Reviews connection[struct {
-					actor
-					FullDatabaseID            string
-					Comments                  struct{ TotalCount int }
-					State                     string
-					AuthorCanPushToRepository bool
-				}]
-				Comments connection[struct {
-					actor
-					FullDatabaseID string
-				}]
+			PullRequest pullRequestPage
+		}
+	}
+}
+
+type pullRequestPage struct {
+	State, Mergeable string
+	IsDraft          bool
+	HeadRefOid       string
+	Author           *struct{ Login string }
+	Commits          struct {
+		Nodes []struct {
+			Commit struct {
+				OID               string
+				StatusCheckRollup *struct{ Contexts connection[checkNode] }
 			}
 		}
 	}
+	Reviews connection[struct {
+		actor
+		FullDatabaseID            string
+		Comments                  struct{ TotalCount int }
+		State                     string
+		AuthorCanPushToRepository bool
+	}]
+	Comments connection[struct {
+		actor
+		FullDatabaseID string
+	}]
 }
 
 // maxReadRestarts stops a read of a head that does not stay the same.
@@ -226,26 +228,10 @@ const maxReadRestarts = 3
 // State implements Client. It reads until the checks, reviews and comments
 // have no next page.
 func (g *GH) State(ctx context.Context, pr PR) (State, error) {
-	var s State
-	needChecks, needReviews, needComments := true, true, true
+	var read stateRead
 	restarts := 0
-	var checks, reviews, comments string
-	var nodes []checkNode
-	for needChecks || needReviews || needComments {
-		args := []string{"api", "graphql", "--hostname", pr.Host,
-			"-f", "query=" + stateQuery,
-			"-f", "owner=" + pr.Owner, "-f", "repo=" + pr.Repo,
-			"-F", "number=" + strconv.Itoa(pr.Number),
-			"-F", "needChecks=" + strconv.FormatBool(needChecks),
-			"-F", "needReviews=" + strconv.FormatBool(needReviews),
-			"-F", "needComments=" + strconv.FormatBool(needComments),
-		}
-		for name, cursor := range map[string]string{"checks": checks, "reviews": reviews, "comments": comments} {
-			if cursor != "" {
-				args = append(args, "-f", name+"="+cursor)
-			}
-		}
-		out, err := g.Run(ctx, args...)
+	for !read.done() {
+		out, err := g.Run(ctx, read.args(pr)...)
 		if err != nil {
 			return State{}, err
 		}
@@ -253,49 +239,107 @@ func (g *GH) State(ctx context.Context, pr PR) (State, error) {
 		if err := json.Unmarshal(out, &r); err != nil {
 			return State{}, unreadable(err)
 		}
-		p := r.Data.Repository.PullRequest
-		// A push between two pages makes the earlier pages, and the cursors,
-		// belong to the old commit. So start the whole read again.
-		if s.Head != "" && p.HeadRefOid != s.Head {
+		if !read.add(r.Data.Repository.PullRequest, r.Data.Viewer.Login) {
+			// A push between two pages makes the earlier pages, and the
+			// cursors, belong to the old commit. So start again.
 			if restarts++; restarts > maxReadRestarts {
 				return State{}, &Error{Code: CodeGHFailed, Message: "the head commit changed during each read"}
 			}
-			s, nodes = State{}, nil
-			needChecks, needReviews, needComments = true, true, true
-			checks, reviews, comments = "", "", ""
-			continue
-		}
-		s.State, s.Mergeable = p.State, p.Mergeable
-		s.Draft, s.Head, s.Viewer = p.IsDraft, p.HeadRefOid, r.Data.Viewer.Login
-		if p.Author != nil {
-			s.PRAuthor = p.Author.Login
-		}
-		if needChecks {
-			needChecks = false
-			if n := p.Commits.Nodes; len(n) > 0 && n[0].Commit.StatusCheckRollup != nil {
-				page := n[0].Commit.StatusCheckRollup.Contexts
-				nodes = append(nodes, page.Nodes...)
-				needChecks, checks = page.PageInfo.HasNextPage, page.PageInfo.EndCursor
-			}
-		}
-		if needReviews {
-			for _, v := range p.Reviews.Nodes {
-				// A pending review is a draft that only its author can see.
-				if v.State != "PENDING" {
-					author := v.author()
-					author.CanPush = v.AuthorCanPushToRepository
-					s.Reviews = append(s.Reviews, Review{ID: v.FullDatabaseID, Author: author, Verdict: v.State, Inline: v.Comments.TotalCount})
-				}
-			}
-			needReviews, reviews = p.Reviews.PageInfo.HasNextPage, p.Reviews.PageInfo.EndCursor
-		}
-		if needComments {
-			for _, v := range p.Comments.Nodes {
-				s.Comments = append(s.Comments, Comment{ID: v.FullDatabaseID, Author: v.author()})
-			}
-			needComments, comments = p.Comments.PageInfo.HasNextPage, p.Comments.PageInfo.EndCursor
+			read = stateRead{}
 		}
 	}
-	s.Checks = newest(nodes)
-	return s, nil
+	read.state.Checks = newest(read.checkNodes)
+	return read.state, nil
+}
+
+// cursor is the position in one paginated list. The zero value is the start.
+type cursor struct {
+	after string
+	done  bool
+}
+
+// stateRead collects the pages of one pull request.
+type stateRead struct {
+	state                     State
+	checkNodes                []checkNode
+	checks, reviews, comments cursor
+}
+
+func (s *stateRead) done() bool { return s.checks.done && s.reviews.done && s.comments.done }
+
+// args asks for the next page of each list that has one.
+func (s *stateRead) args(pr PR) []string {
+	args := []string{"api", "graphql", "--hostname", pr.Host,
+		"-f", "query=" + stateQuery,
+		"-f", "owner=" + pr.Owner, "-f", "repo=" + pr.Repo,
+		"-F", "number=" + strconv.Itoa(pr.Number),
+		"-F", "needChecks=" + strconv.FormatBool(!s.checks.done),
+		"-F", "needReviews=" + strconv.FormatBool(!s.reviews.done),
+		"-F", "needComments=" + strconv.FormatBool(!s.comments.done),
+	}
+	for _, list := range []struct {
+		name string
+		cursor
+	}{{"checks", s.checks}, {"reviews", s.reviews}, {"comments", s.comments}} {
+		if list.after != "" {
+			args = append(args, "-f", list.name+"="+list.after)
+		}
+	}
+	return args
+}
+
+// add takes one page. It returns false, and takes nothing, if the head commit
+// changed since the first page.
+func (s *stateRead) add(p pullRequestPage, viewer string) bool {
+	if s.state.Head != "" && p.HeadRefOid != s.state.Head {
+		return false
+	}
+	s.state.State, s.state.Mergeable = p.State, p.Mergeable
+	s.state.Draft, s.state.Head, s.state.Viewer = p.IsDraft, p.HeadRefOid, viewer
+	if p.Author != nil {
+		s.state.PRAuthor = p.Author.Login
+	}
+	s.addChecks(p)
+	s.addReviews(p)
+	s.addComments(p)
+	return true
+}
+
+func (s *stateRead) addChecks(p pullRequestPage) {
+	if s.checks.done {
+		return
+	}
+	s.checks.done = true
+	n := p.Commits.Nodes
+	if len(n) == 0 || n[0].Commit.StatusCheckRollup == nil {
+		return
+	}
+	page := n[0].Commit.StatusCheckRollup.Contexts
+	s.checkNodes = append(s.checkNodes, page.Nodes...)
+	s.checks = cursor{after: page.PageInfo.EndCursor, done: !page.PageInfo.HasNextPage}
+}
+
+func (s *stateRead) addReviews(p pullRequestPage) {
+	if s.reviews.done {
+		return
+	}
+	for _, v := range p.Reviews.Nodes {
+		// A pending review is a draft that only its author can see.
+		if v.State != "PENDING" {
+			author := v.author()
+			author.CanPush = v.AuthorCanPushToRepository
+			s.state.Reviews = append(s.state.Reviews, Review{ID: v.FullDatabaseID, Author: author, Verdict: v.State, Inline: v.Comments.TotalCount})
+		}
+	}
+	s.reviews = cursor{after: p.Reviews.PageInfo.EndCursor, done: !p.Reviews.PageInfo.HasNextPage}
+}
+
+func (s *stateRead) addComments(p pullRequestPage) {
+	if s.comments.done {
+		return
+	}
+	for _, v := range p.Comments.Nodes {
+		s.state.Comments = append(s.state.Comments, Comment{ID: v.FullDatabaseID, Author: v.author()})
+	}
+	s.comments = cursor{after: p.Comments.PageInfo.EndCursor, done: !p.Comments.PageInfo.HasNextPage}
 }
