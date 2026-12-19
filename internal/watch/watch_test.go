@@ -33,7 +33,11 @@ type world struct {
 }
 
 func (w world) Resolve(context.Context, string, string) (github.PR, error) {
-	return github.PR{URL: url}, nil
+	return pull, nil
+}
+
+func (w world) Stack(_ context.Context, pr github.PR) ([]github.PR, error) {
+	return []github.PR{pr}, nil
 }
 
 func (w world) Item(context.Context, github.PR, string, string) (github.Item, error) {
@@ -70,7 +74,7 @@ func (h *harness) run(until string, at func(time.Duration) (github.State, error)
 	code := watch.Run(context.Background(), watch.Config{
 		Client: world{h.clock, func(e time.Duration) (github.State, error) { return at(e - began.Sub(start)) }},
 		Clock:  h.clock, Store: h.store, Out: &out, Until: until, Deadline: 29 * time.Minute,
-	}, github.PR{URL: url})
+	}, pull)
 	return code, strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
 }
 
@@ -113,9 +117,9 @@ func TestChecksReportFailuresAtOnceAndEndWhenAllComplete(t *testing.T) {
 	}
 	expect(t, out,
 		"[snapshot] pr="+url+" state=open ci=0/3 failed=0 review=none merge=clean others=0",
-		`[ci_failed] check="lint" sha=aaaaaaa url=https://github.com/o/r/actions/runs/9`,
-		"[ci_complete] passed=1 failed=1 skipped=1",
-		"[end] reason=checks_complete",
+		`[ci_failed] pr=12 check="lint" sha=aaaaaaa url=https://github.com/o/r/actions/runs/9`,
+		"[ci_complete] pr=12 passed=1 failed=1 skipped=1",
+		"[end] pr=12 reason=checks_complete",
 		"NEXT: fix the failed checks, push, then "+rearm)
 }
 
@@ -127,8 +131,8 @@ func TestPassingChecksWaitForTheSettleTime(t *testing.T) {
 	}
 	expect(t, out,
 		"[snapshot] pr="+url+" state=open ci=1/1 failed=0 review=none merge=clean others=0",
-		"[ci_complete] passed=1 failed=0 skipped=0",
-		"[end] reason=checks_complete")
+		"[ci_complete] pr=12 passed=1 failed=0 skipped=0",
+		"[end] pr=12 reason=checks_complete")
 }
 
 func TestARerunOfTheCommandShowsOnlyNewChanges(t *testing.T) {
@@ -140,14 +144,14 @@ func TestARerunOfTheCommandShowsOnlyNewChanges(t *testing.T) {
 	_, out := h.run("checks", steady(fixed))
 	expect(t, out,
 		"[snapshot] pr="+url+" state=open ci=1/1 failed=0 review=none merge=clean others=0",
-		"[push] sha=bbbbbbb",
-		"[ci_complete] passed=1 failed=0 skipped=0",
-		"[end] reason=checks_complete")
+		"[push] pr=12 sha=bbbbbbb",
+		"[ci_complete] pr=12 passed=1 failed=0 skipped=0",
+		"[end] pr=12 reason=checks_complete")
 
 	_, out = h.run("checks", steady(fixed))
 	expect(t, out,
 		"[snapshot] pr="+url+" state=open ci=1/1 failed=0 review=none merge=clean others=0",
-		"[end] reason=checks_complete")
+		"[end] pr=12 reason=checks_complete")
 }
 
 func TestStateChangesAndConflictEndTheWatch(t *testing.T) {
@@ -158,10 +162,10 @@ func TestStateChangesAndConflictEndTheWatch(t *testing.T) {
 	_, out := newHarness(t).run("merged", steps(map[int]github.State{0: open(check("test", "")), 1: draft, 2: open(check("test", "")), 3: conflict}))
 	expect(t, out,
 		"[snapshot] pr="+url+" state=open ci=0/1 failed=0 review=none merge=clean others=0",
-		"[state] value=draft",
-		"[state] value=ready",
-		"[conflict]",
-		"[end] reason=conflict",
+		"[state] pr=12 value=draft",
+		"[state] pr=12 value=ready",
+		"[conflict] pr=12",
+		"[end] pr=12 reason=conflict",
 		"NEXT: resolve the merge conflict, push, then "+rearm+" --until merged")
 }
 
@@ -171,9 +175,9 @@ func TestMergeEndsTheWatch(t *testing.T) {
 	_, out := newHarness(t).run("merged", steps(map[int]github.State{0: open(check("test", "pass")), 7: merged}))
 	expect(t, out,
 		"[snapshot] pr="+url+" state=open ci=1/1 failed=0 review=none merge=clean others=0",
-		"[ci_complete] passed=1 failed=0 skipped=0",
-		"[merged]",
-		"[end] reason=merged")
+		"[ci_complete] pr=12 passed=1 failed=0 skipped=0",
+		"[merged] pr=12",
+		"[end] pr=12 reason=merged")
 }
 
 func TestNoChecksEndsAfterFiveMinutes(t *testing.T) {
@@ -184,8 +188,8 @@ func TestNoChecksEndsAfterFiveMinutes(t *testing.T) {
 	}
 	expect(t, out,
 		"[snapshot] pr="+url+" state=open ci=none failed=0 review=none merge=clean others=0",
-		"[no_checks]",
-		"[end] reason=no_checks")
+		"[no_checks] pr=12",
+		"[end] pr=12 reason=no_checks")
 }
 
 func TestQuietRunsStopAfterTwo(t *testing.T) {
@@ -200,7 +204,7 @@ func TestQuietRunsStopAfterTwo(t *testing.T) {
 	expect(t, out, snap, "NEXT: the deadline passed; "+rearm)
 
 	_, out = h.run("checks", pending)
-	expect(t, out, snap, "NEXT: stop: 2 runs had no change. Do not run perch again. Tell the user that the pull request still waits for: checks")
+	expect(t, out, snap, "NEXT: stop: 2 runs had no change. Do not run perch again. Tell the user that pull request 12 still waits for: checks")
 }
 
 func TestOnlyANewReviewByATrustedPersonEndsAReviewWait(t *testing.T) {
@@ -218,7 +222,7 @@ func TestOnlyANewReviewByATrustedPersonEndsAReviewWait(t *testing.T) {
 	if got := h.clock.now.Sub(start); got != 3*time.Minute {
 		t.Errorf("ended after %v: %v", got, out)
 	}
-	if out[len(out)-2] != "[end] reason=reviewed" {
+	if out[len(out)-2] != "[end] pr=12 reason=reviewed" {
 		t.Errorf("got %v", out)
 	}
 }
@@ -238,9 +242,9 @@ func TestTemporaryErrorsRetryAndWarnOneTime(t *testing.T) {
 	})
 	expect(t, out,
 		"[snapshot] pr="+url+" state=open ci=none failed=0 review=none merge=clean others=0",
-		`[warn] code=disconnected msg="HTTP 502 bad"`,
-		"[merged]",
-		"[end] reason=merged")
+		`[warn] pr=12 code=disconnected msg="HTTP 502 bad"`,
+		"[merged] pr=12",
+		"[end] pr=12 reason=merged")
 }
 
 func TestPermanentErrorEndsTheRun(t *testing.T) {
@@ -250,7 +254,7 @@ func TestPermanentErrorEndsTheRun(t *testing.T) {
 		}
 		return github.State{}, &github.Error{Code: github.CodeAuth, Message: "HTTP 401"}
 	})
-	if code != 1 || len(out) != 3 || out[1] != `[error] code=auth msg="HTTP 401"` || out[2] != "NEXT: run: gh auth login" {
+	if code != 1 || len(out) != 3 || out[1] != `[error] pr=12 code=auth msg="HTTP 401"` || out[2] != "NEXT: run: gh auth login" {
 		t.Errorf("got %d %v", code, out)
 	}
 }
@@ -262,7 +266,7 @@ func TestResetForgetsWhatWasReported(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, out := h.run("checks", steady(open(check("lint", "fail"))))
-	if !strings.Contains(strings.Join(out, "\n"), "[ci_failed]") {
+	if !strings.Contains(strings.Join(out, "\n"), "[ci_failed] pr=12") {
 		t.Errorf("got %v", out)
 	}
 }
