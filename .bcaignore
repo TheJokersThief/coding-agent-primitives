@@ -1,0 +1,3 @@
+# Not part of this project.
+./.worktrees/**
+./.superlite/**

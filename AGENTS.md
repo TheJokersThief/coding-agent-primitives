@@ -17,9 +17,10 @@ Tools that help coding agents work with GitHub. The first tool is `perch`, a Go 
 ```sh
 go test -race ./...
 golangci-lint run
+bca check
 ```
 
-Run both before you push.
+Run all of them before you push.
 
 ## Rules
 
