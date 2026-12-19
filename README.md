@@ -2,6 +2,8 @@
 
 Tools that help coding agents work with GitHub.
 
+See [docs/](docs/README.md) for usage, design and development.
+
 ## perch
 
 `perch` waits on GitHub pull requests for a coding agent. It prints one line for each change (a failed check, a review, a comment, a merge), so the agent does not write a polling loop. It uses GitHub event streams through the `gh` CLI, and reads once each minute when they are not available.
