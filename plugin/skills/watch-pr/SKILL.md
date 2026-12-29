@@ -19,7 +19,8 @@ Monitor(command: "perch pr watch <url>", description: "PR <number>", timeout_ms:
 - If not, read the output when your other work is done, or when the user asks. If you have no other work, tell the user to prompt you again.
 - `[end] reason=deadline` means that you must start the watch again.
 - If you cannot run a background task, or the agent blocks `perch pr watch`, tell the user. Do not run the watch in the foreground.
-- These agents give `perch` no session ID. Run `perch pr reset <url>` before your first watch of a pull request. On `already_watching`, tell the user that this session gets no lines.
+- These agents give `perch` no session ID. Before your first watch, make one with `uuidgen`. Add `--session <id>` with that same ID to each `perch pr watch` and `perch pr reset` in this session. Do not use an ID from another session.
+- If `perch` says that the flag `-session` is not defined, it is too old for it. Then run `perch pr reset <url>` before your first watch of a pull request, and on `already_watching`, tell the user that this session gets no lines.
 - If a sandbox blocks `gh` or the cache directory, ask the user for approval. `PERCH_STATE_DIR` can name a directory that you can write to.
 
 Do not write a polling loop.

@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"context"
+	"os"
 	"strings"
 	"testing"
 
@@ -84,6 +85,44 @@ func TestWatchAndReset(t *testing.T) {
 	}
 	if code, out := perchIn(dir, "pr", "reset", "12"); code != 0 || out != "[reset] pr="+url+"\n" {
 		t.Errorf("got %d %q", code, out)
+	}
+}
+
+func TestSessionFlagSeparatesSavedStateAndStaysInTheNextCommand(t *testing.T) {
+	dir := t.TempDir()
+	perchIn(dir, "pr", "watch", "12", "--deadline", "1ns")
+	files := func() int {
+		t.Helper()
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(entries)
+	}
+	if n := files(); n != 1 {
+		t.Fatalf("got %d state files, want 1", n)
+	}
+	code, out := perchIn(dir, "pr", "watch", "12", "--session", "codex-1", "--deadline", "1ns")
+	if code != 0 || !strings.HasSuffix(out, "perch pr watch "+url+" --session codex-1\n") {
+		t.Errorf("got %d %q", code, out)
+	}
+	if n := files(); n != 2 {
+		t.Errorf("got %d state files, want 2", n)
+	}
+	if code, out := perchIn(dir, "pr", "reset", "12", "--session", "codex-1"); code != 0 || out != "[reset] pr="+url+"\n" {
+		t.Errorf("got %d %q", code, out)
+	}
+	if n := files(); n != 1 {
+		t.Errorf("got %d state files after the reset, want 1", n)
+	}
+}
+
+func TestSessionFlagRefusesAnUnsafeID(t *testing.T) {
+	for _, id := range []string{"", "a b", "a;b", "$(x)", "-x", "a\nb", strings.Repeat("x", 129)} {
+		code, out := perch("pr", "watch", "12", "--session="+id)
+		if code != 2 || !strings.HasPrefix(out, "[error] code=usage ") {
+			t.Errorf("%q: got %d %q", id, code, out)
+		}
 	}
 }
 

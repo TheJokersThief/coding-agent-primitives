@@ -28,6 +28,7 @@ To install `perch` and its plugin, see the [README](../README.md).
 | `--all-authors` | watch | Also reports authors that are not trusted. |
 | `--bot-comments` | watch | Also reports conversation comments of bots. |
 | `--bots-count` | watch | A bot review also ends `--until review`. |
+| `--session ID` | watch, reset | Uses the saved state of this agent session. See [State](#state). |
 
 A merge, a close or a merge conflict ends the watch for each `--until` value.
 
@@ -122,7 +123,7 @@ In Claude Code, you can set a variable in the `env` block of `settings.json`.
 
 ## State
 
-`perch` saves what it reported, for each pull request and agent session, so that a second run shows only new changes. The directory is `perch` in the user cache directory. `PERCH_STATE_DIR` changes it. The session is `CLAUDE_CODE_SESSION_ID`. Without it, all sessions share the saved state. Then a new session can miss lines that an earlier session reported, and a second watch of one pull request reports `already_watching`. `perch pr reset` forgets the saved state.
+`perch` saves what it reported, for each pull request and agent session, so that a second run shows only new changes. The directory is `perch` in the user cache directory. `PERCH_STATE_DIR` changes it. The session is the value of `--session`, or `CLAUDE_CODE_SESSION_ID` without the flag. An ID has 1 to 128 letters, digits, dots, hyphens or underscores, and does not start with a dot or a hyphen. Use the same ID for each `watch` and `reset` of one session. The `NEXT:` command of a watch repeats the flag. Without an ID, all sessions share the saved state. Then a new session can miss lines that an earlier session reported, and a second watch of one pull request reports `already_watching`. `perch pr reset` forgets the saved state.
 
 ## The plugin hook
 

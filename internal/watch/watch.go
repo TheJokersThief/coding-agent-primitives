@@ -54,6 +54,9 @@ type Config struct {
 	BotComments bool
 	// BotsCount lets the review of a bot end a review wait.
 	BotsCount bool
+	// Session is the ID from --session. The command that continues the watch
+	// repeats it.
+	Session string
 }
 
 // run is what one run holds for all its pull requests.
@@ -116,6 +119,9 @@ func (r *run) command(prs ...github.PR) string {
 		if flag.set {
 			c += flag.name
 		}
+	}
+	if r.Session != "" {
+		c += " --session " + r.Session
 	}
 	return c
 }

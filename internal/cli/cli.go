@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"regexp"
 	"slices"
 	"time"
 
@@ -30,6 +31,7 @@ Usage:
       --all-authors                      Also report authors that are not trusted.
       --bot-comments                     Also report conversation comments of bots.
       --bots-count                       A bot review ends --until review.
+      --session id                       Keep the saved state of this agent session apart. Also for reset.
   perch pr show <item> --pr N [-R owner/repo]
                                          Print the text of a review or comment.
   perch pr status [pr...] [--stack]      Print the state of pull requests.
@@ -110,13 +112,14 @@ func help(stdout io.Writer) int {
 }
 
 func pullRequest(ctx context.Context, command string, args []string, env Env) int {
-	var repo, until string
+	var repo, until, session string
 	var deadline time.Duration
 	var stack, allAuthors, botComments, botsCount bool
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	flags.StringVar(&repo, "R", "", "owner/repo")
 	flags.BoolVar(&stack, "stack", false, "")
+	sessionFlag(flags, &session, &env.Store)
 	if command == "watch" {
 		flags.StringVar(&until, "until", watch.UntilChecks, "checks, review or merged")
 		flags.DurationVar(&deadline, "deadline", defaultDeadline, "when the run ends")
@@ -154,7 +157,7 @@ func pullRequest(ctx context.Context, command string, args []string, env Env) in
 		return watch.Run(ctx, watch.Config{
 			Client: env.Client, Clock: env.Clock, Store: env.Store, Out: env.Stdout, Events: env.Events,
 			Until: until, Deadline: deadline, Stack: stack,
-			AllAuthors: allAuthors, BotComments: botComments, BotsCount: botsCount,
+			AllAuthors: allAuthors, BotComments: botComments, BotsCount: botsCount, Session: session,
 		}, prs...)
 	}
 	for _, pr := range prs {
@@ -172,6 +175,24 @@ func pullRequest(ctx context.Context, command string, args []string, env Env) in
 		_, _ = fmt.Fprintln(env.Stdout, snapshot.Line(pr, state))
 	}
 	return exitOK
+}
+
+// sessionID permits no character that a shell reads, because the watch prints
+// the ID in a command for the agent to run.
+var sessionID = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$`)
+
+// sessionFlag makes --session replace the session ID of the environment.
+func sessionFlag(flags *flag.FlagSet, session *string, store *watch.Store) {
+	if flags.Name() == "status" {
+		return // status uses no saved state
+	}
+	flags.Func("session", "agent session ID", func(id string) error {
+		if !sessionID.MatchString(id) {
+			return errors.New("use 1 to 128 letters, digits, dots, hyphens or underscores, and start with a letter, digit or underscore")
+		}
+		*session, store.Session = id, id
+		return nil
+	})
 }
 
 var errRepositories = errors.New("the pull requests must be in one repository")
