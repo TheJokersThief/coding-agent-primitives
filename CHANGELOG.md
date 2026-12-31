@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/TheJokersThief/coding-agent-primitives/compare/v0.2.0...v0.3.0) (2026-12-29)
+
+
+### Features
+
+* add --session to keep the saved state of each agent session apart ([#48](https://github.com/TheJokersThief/coding-agent-primitives/issues/48)) ([b719a08](https://github.com/TheJokersThief/coding-agent-primitives/commit/b719a083f7a23fe8f1cf8c15c720d6e15ddc8f4a))
+
 ## [0.2.0](https://github.com/TheJokersThief/coding-agent-primitives/compare/v0.1.1...v0.2.0) (2026-12-19)
 
 
